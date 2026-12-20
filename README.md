@@ -9,7 +9,7 @@ Companheiro de voz para idosos. A pessoa diz "Mobi" (ou toca nele) e conversa fa
 ### Segredos da função (Supabase → projeto mobi → Edge Functions → Secrets)
 - `GEMINI_API_KEY` = sua chave (grátis em https://aistudio.google.com/apikey)
 - `ORIGENS_PERMITIDAS` = endereço do seu Pages, ex.: `https://SEUUSUARIO.github.io` (só esse site pode pedir token)
-- `GEMINI_MODEL` (opcional) = `gemini-3.8-live`
+- `GEMINI_MODEL` (opcional) = `gemini-2.5-flash-native-audio-latest`
 - `USAR_BUSCA` (opcional) = `false` para desligar a busca do Google
 
 ## O que faz
