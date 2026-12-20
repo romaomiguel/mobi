@@ -96,7 +96,7 @@ export async function montarSessao({ chave, modelo, voz, usarBusca = true, chave
   const base = {
     instrucoes: INSTRUCOES,
     setup: {
-      model: `models/${modelo || "gemini-3.8-live"}`,
+      model: `models/${modelo || "gemini-2.5-flash-native-audio-latest"}`,
       generationConfig: {
         responseModalities: ["AUDIO"],
         speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: vozFinal } } },

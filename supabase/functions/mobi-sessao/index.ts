@@ -1,7 +1,7 @@
 // Mobi — função do Supabase: entrega o token temporário do Gemini para o app
 // Segredos (Supabase → Edge Functions → Secrets):
 //   GEMINI_API_KEY      sua chave do Gemini
-//   GEMINI_MODEL        opcional (padrão gemini-3.8-live)
+//   GEMINI_MODEL        opcional (padrão gemini-2.5-flash-native-audio-latest)
 //   ORIGENS_PERMITIDAS  sites que podem usar, separados por vírgula (ex.: https://seuusuario.github.io)
 //   USAR_BUSCA          "false" para desligar a busca do Google
 
