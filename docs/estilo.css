@@ -1,0 +1,195 @@
+:root {
+  --fundo: #FFFFFF;
+  --verde-claro: #E9F8EF;
+  --verde-suave: #BDEBCF;
+  --verde: #4CC384;
+  --verde-forte: #2E9E63;
+  --texto: #1E2B24;
+  --texto-suave: #5E6E65;
+  --borda: #E3EDE7;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--fundo);
+  color: var(--texto);
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  max-width: 520px;
+  margin: 0 auto;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+}
+
+/* ---------- Topo ---------- */
+header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 18px 22px 0;
+}
+.marca {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 22px; font-weight: 800; letter-spacing: -.3px;
+}
+.ponto { width: 12px; height: 12px; border-radius: 50%; background: var(--verde); }
+.engrenagem {
+  width: 48px; height: 48px; border-radius: 50%;
+  border: none; background: transparent; color: #A9B7AF;
+  display: grid; place-items: center; cursor: pointer;
+}
+
+/* ---------- Centro ---------- */
+main {
+  flex: 1;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 22px; padding: 12px 22px;
+}
+
+h1 { font-size: 34px; font-weight: 800; text-align: center; letter-spacing: -.5px; }
+
+/* O Mobi */
+.mobi {
+  position: relative; width: 250px; height: 250px;
+  border: none; background: none; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.aura {
+  position: absolute; inset: 0; border-radius: 50%;
+  background: var(--verde-claro);
+  transition: transform .4s ease, background .4s;
+}
+.personagem {
+  position: absolute; inset: 14px; width: calc(100% - 28px); height: calc(100% - 28px);
+  overflow: visible;
+  transition: transform .25s ease, filter .3s;
+}
+.mobi:active .personagem { transform: scale(.95); }
+
+.personagem * { transform-box: fill-box; }
+.olhos ellipse { transform-origin: center; animation: piscar 5s infinite; }
+.braco-aceno { transform-box: view-box; transform-origin: 258px 168px; }
+.tracos { opacity: 0; transition: opacity .2s; }
+.boca-aberta { opacity: 0; transform-origin: center; }
+.balanco { transform-box: view-box; transform-origin: 150px 260px; }
+
+@keyframes piscar {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(.12); }
+}
+@keyframes acenar {
+  0%, 100% { transform: rotate(0); }
+  20%, 60% { transform: rotate(-14deg); }
+  40%, 80% { transform: rotate(10deg); }
+}
+@keyframes falar { from { transform: scaleY(1); } to { transform: scaleY(.45); } }
+@keyframes balancar { 50% { transform: rotate(-2deg) translateY(-3px); } }
+
+/* Parado: acena de vez em quando, chamando para conversar */
+body.parado .braco-aceno { animation: acenar-ciclo 8s ease-in-out .8s infinite; }
+body.parado .tracos { animation: aparecer-ciclo 8s ease-in-out .8s infinite; }
+@keyframes acenar-ciclo {
+  0%, 30%, 100% { transform: rotate(0); }
+  6%, 18% { transform: rotate(-14deg); }
+  12%, 24% { transform: rotate(10deg); }
+}
+@keyframes aparecer-ciclo { 0%, 30%, 100% { opacity: 0; } 3%, 27% { opacity: 1; } }
+
+/* Conectando */
+body.conectando .personagem { filter: saturate(.35) brightness(1.08); }
+body.conectando .aura { animation: respirar 1.4s ease-in-out infinite; }
+
+/* Ouvindo: atento, balança de leve */
+body.ouvindo .aura { animation: ouvir 1.8s ease-out infinite; }
+body.ouvindo .balanco { animation: balancar 2.4s ease-in-out infinite; }
+
+/* Falando: boca mexe */
+body.falando .aura { transform: scale(1.04); background: var(--verde-suave); }
+body.falando .sorriso { opacity: 0; }
+body.falando .boca-aberta { opacity: 1; animation: falar .28s ease-in-out infinite alternate; }
+
+@keyframes respirar { 50% { transform: scale(.94); } }
+@keyframes ouvir {
+  0% { transform: scale(.92); background: var(--verde-suave); }
+  100% { transform: scale(1.08); background: var(--verde-claro); }
+}
+
+.status {
+  font-size: 24px; font-weight: 700; color: var(--texto-suave);
+  text-align: center; min-height: 32px;
+}
+
+/* Legenda do que o Mobi fala */
+.legenda {
+  width: 100%;
+  background: var(--verde-claro);
+  border-radius: 22px;
+  padding: 18px 20px;
+  font-size: 23px; line-height: 1.45; text-align: center;
+  max-height: 32dvh; overflow-y: auto;
+}
+
+/* Botões grandes de WhatsApp / ligar */
+.acao { width: 100%; }
+.acao a {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  width: 100%; padding: 22px; border-radius: 20px;
+  font-size: 25px; font-weight: 800; color: #fff; text-decoration: none;
+}
+.acao .zap { background: #25B864; }
+.acao .ligar { background: #2F7FE0; }
+
+footer { padding: 0 22px 22px; }
+.encerrar {
+  width: 100%; padding: 18px; border-radius: 18px;
+  border: 2px solid var(--borda); background: #fff;
+  font: inherit; font-size: 21px; font-weight: 700; color: var(--texto-suave);
+}
+
+/* ---------- Ajustes ---------- */
+dialog {
+  width: 100%; max-width: 520px; height: 100dvh; max-height: 100dvh;
+  margin: 0 auto; border: none; padding: 0; background: #fff;
+}
+dialog::backdrop { background: rgba(30, 43, 36, .3); }
+#formAjustes {
+  display: flex; flex-direction: column; gap: 22px;
+  padding: 26px 22px 30px; min-height: 100%;
+}
+h2 { font-size: 28px; font-weight: 800; }
+label, legend { display: flex; flex-direction: column; gap: 8px; font-size: 18px; font-weight: 700; }
+small { font-weight: 400; color: var(--texto-suave); font-size: 15px; }
+fieldset { border: none; display: flex; flex-direction: column; gap: 12px; }
+input, select {
+  font: inherit; font-size: 19px; font-weight: 400;
+  padding: 14px 16px; border-radius: 14px;
+  border: 2px solid var(--borda); background: #fff; color: var(--texto);
+  width: 100%;
+}
+input:focus, select:focus { outline: none; border-color: var(--verde); }
+
+.contato {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+  padding: 14px; border-radius: 16px; background: var(--verde-claro);
+}
+.contato input:last-of-type { grid-column: 1 / -1; }
+.contato .remover {
+  grid-column: 1 / -1; justify-self: end;
+  background: none; border: none; color: #C2453A; font: inherit; font-size: 16px; font-weight: 700;
+}
+
+.memoria { list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 17px; color: var(--texto-suave); }
+.memoria li { padding: 10px 14px; border-radius: 12px; background: #F6F8F7; }
+
+.botoes { margin-top: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+button.primario, button.secundario, button.perigo {
+  font: inherit; font-size: 19px; font-weight: 800;
+  padding: 16px; border-radius: 16px; cursor: pointer;
+}
+.primario { background: var(--verde-forte); color: #fff; border: none; }
+.secundario { background: #fff; color: var(--verde-forte); border: 2px solid var(--verde-suave); }
+.perigo { background: #fff; color: #C2453A; border: 2px solid #F2D3D0; }
+
+label.linha { flex-direction: row; align-items: center; gap: 14px; }
+label.linha input { width: 28px; height: 28px; flex: none; accent-color: var(--verde-forte); }
+label.linha span { display: flex; flex-direction: column; gap: 2px; }
