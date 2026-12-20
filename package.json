@@ -1,0 +1,17 @@
+{
+  "name": "mobi-mvp",
+  "version": "0.2.0",
+  "description": "Mobi — companheiro de voz para idosos (MVP com Gemini Live)",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "express": "^4.21.0"
+  }
+}
