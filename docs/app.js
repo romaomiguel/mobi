@@ -7,6 +7,10 @@ const WS_CHAVE = "wss://generativelanguage.googleapis.com/ws/google.ai.generativ
 // Desligado: no viva-voz o celular costuma "ouvir" o próprio Mobi.
 const PERMITIR_INTERROMPER = false;
 
+// Se o modelo principal estiver sem cota, tenta estes, em ordem
+const MODELOS_RESERVA = ["gemini-2.5-flash-native-audio-latest"];
+const ERRO_COTA = /quota|exceeded|RESOURCE_EXHAUSTED|not found|not supported/i;
+
 // Encerramento automático por silêncio
 const SILENCIO_PERGUNTA_MS = 60 * 1000; // 1 min sem falar: Mobi pergunta se ainda está aí
 const SILENCIO_ENCERRA_MS = 40 * 1000;  // mais 40 s sem resposta: Mobi se despede e encerra
@@ -327,15 +331,7 @@ async function comecar() {
     garantirSom();
     // Microfone e sessão ao mesmo tempo
     const [sessao] = await Promise.all([pegarSessao(), micStream ? null : prepararMicrofone()]);
-    const setup = { ...sessao.setup, systemInstruction: { parts: [{ text: `${sessao.instrucoes}\n\n${blocoMemoria()}` }] } };
-
-    ws = new WebSocket(sessao.token ? WS_TOKEN + encodeURIComponent(sessao.token) : WS_CHAVE + sessao.chave);
-    ws.onopen = () => enviar({ setup });
-    ws.onmessage = aoReceber;
-    ws.onclose = (e) => {
-      if (e.code !== 1000) console.warn("Conexão fechada:", e.code, e.reason);
-      encerrar();
-    };
+    conectar(sessao, null, 0);
     try { wakeLock = await navigator.wakeLock?.request("screen"); } catch {}
 
     if (ctxSom.state === "suspended") el.status.textContent = "Toque na tela para ouvir o Mobi";
@@ -343,6 +339,38 @@ async function comecar() {
     console.error(erro);
     encerrar("Não consegui conectar. Toque para tentar de novo.");
   }
+}
+
+// Abre a conversa; se o modelo estiver sem cota, troca para o próximo da reserva sem a pessoa perceber
+let conversaAberta = false;
+function conectar(sessao, modelo, tentativa) {
+  conversaAberta = false;
+  const setup = {
+    ...sessao.setup,
+    ...(modelo ? { model: `models/${modelo}` } : {}),
+    systemInstruction: { parts: [{ text: `${sessao.instrucoes}\n\n${blocoMemoria()}` }] },
+  };
+  const sock = new WebSocket(sessao.token ? WS_TOKEN + encodeURIComponent(sessao.token) : WS_CHAVE + sessao.chave);
+  ws = sock;
+  sock.onopen = () => enviar({ setup });
+  sock.onmessage = (ev) => {
+    if (!conversaAberta) conversaAberta = true;
+    aoReceber(ev);
+  };
+  sock.onclose = async (e) => {
+    if (ws !== sock) return; // já foi substituída
+    if (!conversaAberta && ERRO_COTA.test(e.reason || "") && tentativa < MODELOS_RESERVA.length) {
+      console.warn("Modelo sem cota, usando reserva:", MODELOS_RESERVA[tentativa]);
+      try {
+        const nova = await buscarSessao().promessa; // cada token abre uma conversa só
+        if (ws !== sock) return;
+        conectar(nova, MODELOS_RESERVA[tentativa], tentativa + 1);
+        return;
+      } catch (erro) { console.error(erro); }
+    }
+    if (e.code !== 1000) console.warn("Conexão fechada:", e.code, e.reason);
+    encerrar(conversaAberta ? undefined : "Não consegui conectar. Toque para tentar de novo.");
+  };
 }
 
 function textoParado() {
