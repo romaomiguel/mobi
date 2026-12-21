@@ -1,12 +1,71 @@
-// Mobi — função do Supabase (arquivo único: cole tudo no editor da função mobi-sessao)
-// Personalidade, regras, ferramentas e as três rotas: sessão ao vivo, conversa econômica e voz.
+// @ts-nocheck — junta arquivos JavaScript; o Supabase não confere tipos no deploy.
+// Mobi — função do Supabase (ARQUIVO GERADO por "npm run funcao": não edite aqui).
+// Cole tudo no editor da função mobi-sessao e clique em Deploy.
+// Os originais ficam em supabase/functions/mobi-sessao/.
+import webpush from "npm:web-push@3.6.7";
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+// ================= push-regras.js =================
+// Regras dos avisos com o app fechado: quem deve receber notificação neste minuto.
+// Sem dependências, para dar para testar (e é igual no PC e no Supabase).
+const RETENTATIVAS_MIN = [0, 30, 60]; // na hora, 30 e 60 minutos depois, enquanto não confirmar
+
+// "Agora" no fuso da pessoa: data AAAA-MM-DD e hora HH:MM
+export function agoraNoFuso(fuso, quando = new Date()) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {
+    timeZone: fuso, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(quando).map((x) => [x.type, x.value]));
+  return { data: `${p.year}-${p.month}-${p.day}`, hora: `${p.hour}:${p.minute}` };
+}
+
+const somarMinutos = (hhmm, min) => {
+  const [h, m] = hhmm.split(":").map(Number);
+  const t = (h * 60 + m + min) % (24 * 60);
+  return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
+};
+
+// Quais lembretes desta inscrição devem avisar neste minuto (exportado para teste)
+export function devidosAgora(linha, quando = new Date()) {
+  const agora = agoraNoFuso(linha.fuso, quando);
+  const ehHoje = linha.hoje === agora.data;
+  const feitos = new Set(ehHoje ? linha.feitos || [] : []);
+  const adiados = ehHoje ? linha.adiados || {} : {};
+  return (linha.agenda || []).filter((l) => {
+    if (!(l.todoDia || l.data === agora.data) || feitos.has(l.id)) return false;
+    // criado hoje depois do horário: o app só começa amanhã
+    if (l.criadoEm) {
+      const criado = agoraNoFuso(linha.fuso, new Date(l.criadoEm));
+      if (criado.data === agora.data && criado.hora > l.hora) return false;
+    }
+    const horarios = RETENTATIVAS_MIN.map((m) => somarMinutos(l.hora, m));
+    if (adiados[l.id]) horarios.push(agoraNoFuso(linha.fuso, new Date(adiados[l.id])).hora);
+    return horarios.includes(agora.hora);
+  });
+}
+
+// ================= config.js =================
+// Mobi — configuração única (usada pelo servidor local e pela função do Supabase)
+// Personalidade, regras, ferramentas, validação do que chega e as rotas: sessão ao vivo, conversa e voz.
+// Nada aqui depende de Deno ou de Node.
 
 export const VOZES = ["Achird", "Puck", "Umbriel", "Sadachbia", "Algieba", "Zubenelgenubi", "Charon", "Kore"];
 
-// Modelos de texto e de voz para o modo econômico, em ordem de preferência
+// Modelos, em ordem de preferência
 const MODELOS_TEXTO = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"];
 const MODELOS_VOZ = ["gemini-2.5-flash-preview-tts", "gemini-3.1-flash-tts-preview"];
+export const MODELO_AO_VIVO_PADRAO = "gemini-2.5-flash-native-audio-latest";
+export const RESERVAS_AO_VIVO = ["gemini-2.5-flash-native-audio-latest"];
 const API = "https://generativelanguage.googleapis.com/v1beta/models/";
+
+// Limites do que o celular pode mandar (protege a chave de uso indevido)
+export const LIMITES = {
+  corpoBytes: 2_000_000,     // ~30 s de áudio em WAV 16 kHz cabem com folga
+  mensagens: 44,
+  textoParte: 4000,
+  audioBase64: 1_400_000,
+  memoria: 6000,
+  textoVoz: 1200,
+};
 
 export const INSTRUCOES = `Você é o Mobi. Você conversa por voz com pessoas mais velhas, como um neto que gosta de verdade de passar um tempo com elas.
 
@@ -37,6 +96,7 @@ LEMBRETES E REMÉDIOS
 - Quando ela pedir para lembrar de algo num horário ("me lembra do remédio às nove"), use criar_lembrete e confirme numa frase. Pergunte se é todo dia, se ela não disser.
 - Quando chegar a hora de um lembrete, você vai receber um aviso entre parênteses. Lembre com carinho, numa frase, e pergunte se ela já fez.
 - Se ela disser que já tomou ou já fez, use confirmar_lembrete. Se pedir para lembrar mais tarde, use adiar_lembrete.
+- Para apagar um lembrete, use apagar_lembrete. Se a ferramenta disser que há mais de um parecido, pergunte qual horário.
 - Nunca diga qual remédio tomar, dose ou se pode pular. Só lembra o que ela ou a família cadastrou.
 
 DIA A DIA
@@ -88,7 +148,7 @@ export const FUNCOES = [
   },
   {
     name: "criar_lembrete",
-    description: "Cria um lembrete falado num horário. Ex.: remédio às 9h todo dia, ligar para a Ana às 15h hoje.",
+    description: "Cria um lembrete falado num horário. Ex.: remédio às 9h todo dia, ligar para a Ana às 15h hoje. Para dois horários (de 12 em 12 horas), chame uma vez para cada horário.",
     parameters: obj({
       texto: T("STRING", { description: "O que lembrar, curto. Ex.: 'remédio da pressão'" }),
       hora: T("STRING", { description: "Horário HH:MM, 24h. Ex.: '09:00', '21:30'" }),
@@ -98,7 +158,11 @@ export const FUNCOES = [
     }, ["texto", "hora", "todo_dia"]),
   },
   { name: "listar_lembretes", description: "Lista os lembretes cadastrados." },
-  { name: "apagar_lembrete", description: "Apaga um lembrete pelo que ele diz.", parameters: obj({ texto: T("STRING") }, ["texto"]) },
+  {
+    name: "apagar_lembrete",
+    description: "Apaga um lembrete pelo que ele diz. Se houver mais de um parecido, mande também a hora.",
+    parameters: obj({ texto: T("STRING"), hora: T("STRING", { description: "HH:MM, só se houver mais de um parecido" }) }, ["texto"]),
+  },
   {
     name: "confirmar_lembrete",
     description: "Marca que a pessoa já fez o que o lembrete pedia (ex.: já tomou o remédio).",
@@ -145,33 +209,97 @@ export const FUNCOES = [
   { name: "encerrar_conversa", description: "Encerra a conversa depois que você se despediu. Use quando a pessoa disser tchau ou quiser parar." },
 ];
 
-// Só no modo econômico: a busca é feita pelo servidor
+// Só no modo econômico: a busca e o tempo são resolvidos aqui no servidor
 const BUSCAR = {
   name: "buscar_na_internet",
-  description: "Pesquisa na internet fatos atuais ou que você não sabe com certeza: tempo, notícias, receitas com medidas, horários.",
+  description: "Pesquisa na internet fatos atuais ou que você não sabe com certeza: notícias, receitas com medidas, horários.",
   parameters: obj({ pergunta: T("STRING") }, ["pergunta"]),
 };
+const VER_TEMPO = {
+  name: "ver_tempo",
+  description: "Previsão do tempo de hoje e amanhã numa cidade (temperatura e chance de chuva). Use para qualquer pergunta sobre o tempo.",
+  parameters: obj({ cidade: T("STRING", { description: "Cidade, ex.: 'Cuiabá'" }) }, ["cidade"]),
+};
+const NOMES_FUNCOES = new Set([...FUNCOES, BUSCAR, VER_TEMPO].map((f) => f.name));
 
-// ---------- Modo ao vivo (Gemini Live): token de uma sessão ----------
-export async function montarSessao({ chave, modelo, voz, usarBusca = true, chaveDireta = false }) {
+// ---------- Erros com status HTTP ----------
+export function erroHttp(status, mensagem) {
+  const e = new Error(mensagem);
+  e.status = status;
+  e.publico = true; // pode ir para o celular como está
+  return e;
+}
+
+const instrucoesCom = (memoria) => `${INSTRUCOES}\n\n${memoria || ""}`;
+
+export function validarMemoria(memoria) {
+  if (memoria === undefined || memoria === null) return "";
+  if (typeof memoria !== "string") throw erroHttp(400, "memória inválida");
+  if (memoria.length > LIMITES.memoria) throw erroHttp(413, "memória grande demais");
+  return memoria;
+}
+
+// Confere o histórico: só papéis e tipos de conteúdo que o app realmente usa
+export function validarHistorico(contents) {
+  if (!Array.isArray(contents) || contents.length === 0) throw erroHttp(400, "histórico vazio");
+  if (contents.length > LIMITES.mensagens) throw erroHttp(413, "histórico longo demais");
+  return contents.map((c, i) => {
+    if (!c || (c.role !== "user" && c.role !== "model") || !Array.isArray(c.parts) || c.parts.length === 0 || c.parts.length > 12) {
+      throw erroHttp(400, "mensagem inválida");
+    }
+    const parts = c.parts.map((p) => {
+      if (!p || typeof p !== "object") throw erroHttp(400, "parte inválida");
+      const extra = typeof p.thoughtSignature === "string" ? { thoughtSignature: p.thoughtSignature } : {};
+      if (typeof p.text === "string") {
+        if (p.text.length > LIMITES.textoParte) throw erroHttp(413, "texto grande demais");
+        return { text: p.text, ...(p.thought === true ? { thought: true } : {}), ...extra };
+      }
+      if (p.inlineData) {
+        const ultimo = i === contents.length - 1 && c.role === "user";
+        if (!ultimo || p.inlineData.mimeType !== "audio/wav" || typeof p.inlineData.data !== "string") throw erroHttp(400, "áudio inválido");
+        if (p.inlineData.data.length > LIMITES.audioBase64) throw erroHttp(413, "áudio grande demais");
+        return { inlineData: { mimeType: "audio/wav", data: p.inlineData.data } };
+      }
+      if (p.functionCall && c.role === "model" && NOMES_FUNCOES.has(p.functionCall.name)) {
+        return { functionCall: { name: p.functionCall.name, args: p.functionCall.args || {}, ...(p.functionCall.id ? { id: String(p.functionCall.id) } : {}) }, ...extra };
+      }
+      if (p.functionResponse && c.role === "user" && NOMES_FUNCOES.has(p.functionResponse.name)) {
+        const resposta = JSON.stringify(p.functionResponse.response ?? {});
+        if (resposta.length > LIMITES.textoParte) throw erroHttp(413, "resposta de ferramenta grande demais");
+        return { functionResponse: { name: p.functionResponse.name, response: JSON.parse(resposta), ...(p.functionResponse.id ? { id: String(p.functionResponse.id) } : {}) } };
+      }
+      // parte do modelo só com a "assinatura de pensamento" (modelos Gemini 3): volta como veio
+      if (c.role === "model" && extra.thoughtSignature) return extra;
+      throw erroHttp(400, "parte inválida");
+    });
+    return { role: c.role, parts };
+  });
+}
+
+// ---------- Modo ao vivo (Gemini Live): token de uma sessão, com tudo travado ----------
+// A configuração (modelo, voz, instruções com a memória, ferramentas) vai DENTRO do token.
+// Com o token assim, o Google ignora qualquer configuração que o celular mandar.
+export async function montarSessao({ chave, modelo, voz, memoria, usarBusca = true, chaveDireta = false, modeloPadrao }) {
   if (!chave) throw new Error("Falta GEMINI_API_KEY");
+  const padrao = modeloPadrao || MODELO_AO_VIVO_PADRAO;
+  const permitidos = [padrao, ...RESERVAS_AO_VIVO];
+  const modeloFinal = modelo && permitidos.includes(modelo) ? modelo : padrao;
   const vozFinal = VOZES.includes(voz) ? voz : "Achird";
   const tools = [{ functionDeclarations: FUNCOES }];
   if (usarBusca) tools.unshift({ googleSearch: {} });
 
-  const base = {
-    instrucoes: INSTRUCOES,
-    setup: {
-      model: `models/${modelo || "gemini-2.5-flash-native-audio-latest"}`,
-      generationConfig: {
-        responseModalities: ["AUDIO"],
-        speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: vozFinal } } },
-      },
-      tools,
-      inputAudioTranscription: {},
-      outputAudioTranscription: {},
+  const setup = {
+    model: `models/${modeloFinal}`,
+    generationConfig: {
+      responseModalities: ["AUDIO"],
+      speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: vozFinal } } },
     },
+    systemInstruction: { parts: [{ text: instrucoesCom(validarMemoria(memoria)) }] },
+    tools,
+    inputAudioTranscription: {},
+    outputAudioTranscription: {},
   };
+  const reservas = RESERVAS_AO_VIVO.filter((m) => m !== modeloFinal);
 
   try {
     const agora = Date.now();
@@ -182,13 +310,14 @@ export async function montarSessao({ chave, modelo, voz, usarBusca = true, chave
         uses: 1,
         expireTime: new Date(agora + 30 * 60 * 1000).toISOString(),
         newSessionExpireTime: new Date(agora + 2 * 60 * 1000).toISOString(),
+        bidiGenerateContentSetup: setup,
       }),
     });
-    if (!r.ok) throw new Error(`token ${r.status}: ${await r.text()}`);
+    if (!r.ok) throw new Error(`token ${r.status}: ${(await r.text()).slice(0, 300)}`);
     const token = await r.json();
-    return { ...base, token: token.name };
+    return { token: token.name, setup, reservas };
   } catch (erro) {
-    if (chaveDireta) return { ...base, chave };
+    if (chaveDireta) return { chave, setup, reservas }; // só no PC, para teste
     throw erro;
   }
 }
@@ -196,27 +325,22 @@ export async function montarSessao({ chave, modelo, voz, usarBusca = true, chave
 // ---------- Chamada ao Gemini com troca automática de modelo ----------
 const TROCA = /quota|exhausted|not found|not supported|unavailable|overloaded|limit/i;
 
-let falhas = []; // erros desta requisição, devolvidos para diagnóstico
-
-async function gerar(chave, modelos, corpo) {
+async function gerar(chave, modelos, corpo, falhas) {
   let ultimoErro;
   for (const modelo of modelos) {
-    let r = await fetch(`${API}${modelo}:generateContent`, {
+    const pedir = (c) => fetch(`${API}${modelo}:generateContent`, {
       method: "POST",
       headers: { "x-goog-api-key": chave, "Content-Type": "application/json" },
-      body: JSON.stringify(corpo),
+      body: JSON.stringify(c),
     });
+    let r = await pedir(corpo);
     let texto = r.ok ? "" : await r.text();
     // se o modelo não aceitar o ajuste de "pensamento", tenta sem ele
     if (r.status === 400 && /thinking/i.test(texto) && corpo.generationConfig?.thinkingConfig) {
-      falhas.push(`${modelo} 400 thinking: ${texto.replace(/\s+/g, " ").slice(0, 120)}`);
+      falhas.push(`${modelo} 400 thinking`);
       corpo = { ...corpo, generationConfig: { ...corpo.generationConfig } };
       delete corpo.generationConfig.thinkingConfig;
-      r = await fetch(`${API}${modelo}:generateContent`, {
-        method: "POST",
-        headers: { "x-goog-api-key": chave, "Content-Type": "application/json" },
-        body: JSON.stringify(corpo),
-      });
+      r = await pedir(corpo);
       texto = r.ok ? "" : await r.text();
     }
     if (r.ok) return { modelo, dados: await r.json() };
@@ -228,82 +352,83 @@ async function gerar(chave, modelos, corpo) {
   throw ultimoErro;
 }
 
-async function buscar(chave, pergunta) {
+const textoDaResposta = (dados) => (dados.candidates?.[0]?.content?.parts || []).filter((p) => !p.thought).map((p) => p.text || "").join("").trim();
+
+async function buscar(chave, pergunta, falhas) {
   const { dados } = await gerar(chave, MODELOS_TEXTO, {
-    contents: [{ role: "user", parts: [{ text: `Pesquise e responda em português do Brasil, em até 3 frases curtas, dizendo a fonte. Se for receita, traga as medidas e tempos exatos da fonte. Pergunta: ${pergunta}` }] }],
+    contents: [{ role: "user", parts: [{ text: `Pesquise e responda em português do Brasil, em até 3 frases curtas, dizendo a fonte. Se for receita, traga as medidas e tempos exatos da fonte. Pergunta: ${String(pergunta).slice(0, 300)}` }] }],
     tools: [{ google_search: {} }],
-  });
-  return (dados.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("").trim() || "Não encontrei nada confiável.";
+  }, falhas);
+  return textoDaResposta(dados) || "Não encontrei nada confiável.";
 }
 
 // ---------- Tempo (Open-Meteo: grátis, sem chave) ----------
-const VER_TEMPO = {
-  name: "ver_tempo",
-  description: "Previsão do tempo de hoje e amanhã numa cidade (temperatura e chance de chuva). Use para qualquer pergunta sobre o tempo.",
-  parameters: obj({ cidade: T("STRING", { description: "Cidade, ex.: 'Cuiabá'" }) }, ["cidade"]),
-};
 const CEU = { 0: "céu limpo", 1: "quase sem nuvens", 2: "parcialmente nublado", 3: "nublado", 45: "neblina", 48: "neblina", 51: "garoa fraca", 53: "garoa", 55: "garoa forte", 61: "chuva fraca", 63: "chuva", 65: "chuva forte", 80: "pancadas de chuva", 81: "pancadas de chuva", 82: "pancadas fortes de chuva", 95: "trovoadas", 96: "trovoadas com granizo", 99: "trovoadas com granizo" };
 async function verTempo(cidade) {
-  const g = await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=1&language=pt&name=${encodeURIComponent(cidade || "Cuiabá")}`).then((r) => r.json());
+  const nome = String(cidade || "Cuiabá").slice(0, 80);
+  const g = await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=1&language=pt&name=${encodeURIComponent(nome)}`).then((r) => r.json());
   const lugar = g.results?.[0];
-  if (!lugar) return `Não achei a cidade ${cidade}.`;
+  if (!lugar) return `Não achei a cidade ${nome}.`;
   const p = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lugar.latitude}&longitude=${lugar.longitude}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code&timezone=auto&forecast_days=2`).then((r) => r.json());
   const d = p.daily;
   const dia = (i) => `${CEU[d.weather_code[i]] || "tempo variável"}, mínima de ${Math.round(d.temperature_2m_min[i])} e máxima de ${Math.round(d.temperature_2m_max[i])} graus, ${d.precipitation_probability_max[i] ?? 0}% de chance de chuva`;
   return `${lugar.name}: agora ${Math.round(p.current.temperature_2m)} graus e ${CEU[p.current.weather_code] || "tempo variável"}. Hoje: ${dia(0)}. Amanhã: ${dia(1)}. Fonte: Open-Meteo.`;
 }
 const FERRAMENTAS_SERVIDOR = {
-  buscar_na_internet: async (chave, a) => buscar(chave, a.pergunta || ""),
-  ver_tempo: async (_chave, a) => verTempo(a.cidade),
+  buscar_na_internet: (chave, a, falhas) => buscar(chave, a.pergunta || "", falhas),
+  ver_tempo: (_chave, a) => verTempo(a.cidade),
 };
 
-// ---------- Modo econômico: um turno de conversa em texto ----------
-// Recebe o histórico; resolve as buscas aqui; devolve o que entrou no histórico.
-// Outras ferramentas (lembretes, contatos…) são executadas no celular.
+// ---------- Modo econômico: um turno de conversa ----------
+// Recebe o histórico; resolve busca e tempo aqui; devolve o que entrou no histórico.
+// As outras ferramentas (lembretes, contatos…) são executadas no celular.
 export async function conversar({ chave, contents, memoria }) {
   if (!chave) throw new Error("Falta GEMINI_API_KEY");
-  falhas = [];
-  const historico = Array.isArray(contents) ? contents.slice(-40) : [];
+  const falhas = [];
+  const historico = validarHistorico(contents);
+  const instrucoes = instrucoesCom(validarMemoria(memoria));
 
   // Se a pessoa falou em áudio, transcreve em paralelo (para o histórico e para a tela)
   const ultimo = historico[historico.length - 1];
-  const audio = ultimo?.role === "user" ? ultimo.parts?.find((p) => p.inlineData) : null;
+  const audio = ultimo.role === "user" ? ultimo.parts.find((p) => p.inlineData) : null;
   const transcrevendo = audio
     ? gerar(chave, MODELOS_TEXTO, {
       contents: [{ role: "user", parts: [{ text: "Transcreva exatamente o que a pessoa disse, em português do Brasil. Responda só com a transcrição, sem aspas. Se não houver fala, responda vazio." }, audio] }],
       generationConfig: { temperature: 0, maxOutputTokens: 200, thinkingConfig: { thinkingLevel: "minimal" } },
-    }).then(({ dados }) => (dados.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("").trim())
+    }, falhas).then(({ dados }) => textoDaResposta(dados))
       .catch((e) => { falhas.push("transcrição: " + String(e.message).slice(0, 120)); return ""; })
     : null;
+
   const novos = [];
   let modeloUsado = "", respostasPendentes = [];
-
   for (let volta = 0; volta < 3; volta++) {
     const { modelo, dados } = await gerar(chave, MODELOS_TEXTO, {
-      systemInstruction: { parts: [{ text: `${INSTRUCOES}\n\n${memoria || ""}` }] },
+      systemInstruction: { parts: [{ text: instrucoes }] },
       contents: [...historico, ...novos],
       tools: [{ functionDeclarations: [...FUNCOES, BUSCAR, VER_TEMPO] }],
       generationConfig: { temperature: 0.8, maxOutputTokens: 400, thinkingConfig: { thinkingLevel: "minimal" } },
-    });
+    }, falhas);
     modeloUsado = modelo;
     const conteudo = dados.candidates?.[0]?.content || { role: "model", parts: [{ text: "" }] };
     conteudo.role = "model";
-    conteudo.parts = conteudo.parts || [];
+    conteudo.parts = conteudo.parts?.length ? conteudo.parts : [{ text: "" }];
     novos.push(conteudo);
 
-    const buscas = conteudo.parts.filter((p) => FERRAMENTAS_SERVIDOR[p.functionCall?.name]);
-    if (!buscas.length) break;
-    const outras = conteudo.parts.filter((p) => p.functionCall && !FERRAMENTAS_SERVIDOR[p.functionCall.name]);
+    const doServidor = conteudo.parts.filter((p) => FERRAMENTAS_SERVIDOR[p.functionCall?.name]);
+    if (!doServidor.length) break;
+    const doCelular = conteudo.parts.filter((p) => p.functionCall && !FERRAMENTAS_SERVIDOR[p.functionCall.name]);
     const respostas = [];
-    for (const p of buscas) {
+    for (const p of doServidor) {
       let resultado;
-      try { resultado = await FERRAMENTAS_SERVIDOR[p.functionCall.name](chave, p.functionCall.args || {}); }
+      try { resultado = await FERRAMENTAS_SERVIDOR[p.functionCall.name](chave, p.functionCall.args || {}, falhas); }
       catch (e) { falhas.push(p.functionCall.name + ": " + String(e.message).slice(0, 200)); resultado = "Não deu para conferir agora. Diga isso com naturalidade, sem inventar."; }
       respostas.push({ functionResponse: { ...(p.functionCall.id ? { id: p.functionCall.id } : {}), name: p.functionCall.name, response: { resultado } } });
     }
-    // Se vieram outras ferramentas junto, o celular responde; a busca já vai respondida
-    if (outras.length) { respostasPendentes = respostas; break; }
+    // vieram ferramentas do celular junto: ele responde as dele e a busca já vai respondida
+    if (doCelular.length) { respostasPendentes = respostas; break; }
     novos.push({ role: "user", parts: respostas });
+    // última volta e ainda pedindo busca: não deixa o histórico terminar numa resposta de ferramenta
+    if (volta === 2) novos.push({ role: "model", parts: [{ text: "Hum, não consegui conferir isso agora." }] });
   }
   const transcricao = transcrevendo ? await transcrevendo : undefined;
   return { novos, respostasPendentes, modelo: modeloUsado, falhas, ...(transcrevendo ? { transcricao } : {}) };
@@ -312,15 +437,17 @@ export async function conversar({ chave, contents, memoria }) {
 // ---------- Modo econômico: texto vira voz ----------
 export async function falar({ chave, texto, voz }) {
   if (!chave) throw new Error("Falta GEMINI_API_KEY");
+  if (typeof texto !== "string" || !texto.trim()) throw erroHttp(400, "texto vazio");
   const vozFinal = VOZES.includes(voz) ? voz : "Achird";
+  const falhas = [];
   const pedido = (t) => gerar(chave, MODELOS_VOZ, {
     contents: [{ role: "user", parts: [{ text: t }] }],
     generationConfig: {
       responseModalities: ["AUDIO"],
       speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: vozFinal } } },
     },
-  });
-  const frase = String(texto).slice(0, 1200);
+  }, falhas);
+  const frase = texto.slice(0, LIMITES.textoVoz);
   // com o jeito de falar; se o modelo de voz estranhar, só o texto
   const { modelo, dados } = await pedido(`Diga com voz calorosa e animada, num ritmo ágil: ${frase}`).catch(() => pedido(frase));
   const parte = (dados.candidates?.[0]?.content?.parts || []).find((p) => p.inlineData?.data);
@@ -328,53 +455,213 @@ export async function falar({ chave, texto, voz }) {
   return { audio: parte.inlineData.data, mime: parte.inlineData.mimeType || "audio/L16;rate=24000", modelo };
 }
 
-// ================= Servidor =================
-// Mobi — função do Supabase. Guarda a chave do Gemini longe do celular.
-// GET                     -> token para o modo ao vivo (Gemini Live)
-// POST {acao:"conversar"} -> um turno de conversa no modo econômico (texto)
-// POST {acao:"falar"}     -> transforma a resposta em voz
-// Segredos (Supabase → Edge Functions → Secrets):
-//   GEMINI_API_KEY      sua chave do Gemini
-//   GEMINI_MODEL        opcional, modelo do modo ao vivo
-//   ORIGENS_PERMITIDAS  sites que podem usar, separados por vírgula (ex.: https://seuusuario.github.io)
-//   USAR_BUSCA          "false" para desligar a busca do Google no modo ao vivo
+// ---------- Uma requisição do app, igual no PC e no Supabase ----------
+export async function atender(corpo, { chave, modeloAoVivo, usarBusca, chaveDireta = false }) {
+  switch (corpo?.acao) {
+    case "conversar": return conversar({ chave, contents: corpo.contents, memoria: corpo.memoria });
+    case "falar": return falar({ chave, texto: corpo.texto, voz: corpo.voz });
+    case "sessao": return montarSessao({ chave, modelo: corpo.modelo, voz: corpo.voz, memoria: corpo.memoria, usarBusca, chaveDireta, modeloPadrao: modeloAoVivo });
+    default: throw erroHttp(400, "Ação desconhecida");
+  }
+}
 
+// ================= push.js =================
+// Mobi — avisos com o app fechado (Web Push). Só roda no Supabase (usa pacotes npm: do Deno).
+// O celular manda os HORÁRIOS dos lembretes (nunca o texto). Um agendador (pg_cron) chama
+// {acao:"disparar"} a cada minuto; quem tiver lembrete agora recebe uma notificação.
+// Segredos: VAPID_PUBLICA, VAPID_PRIVADA, VAPID_CONTATO (ex.: mailto:voce@exemplo.com), CRON_SEGREDO.
+// SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY já existem em toda função do Supabase.
+
+const TABELA = "mobi_inscricoes";
+const SERVICOS_DE_PUSH = /^https:\/\/([a-z0-9-]+\.)*(googleapis\.com|mozilla\.com|push\.apple\.com|notify\.windows\.com|mozaws\.net)\//i;
+
+const env = (k) => Deno.env.get(k) ?? "";
+export const pushConfigurado = () => Boolean(env("VAPID_PUBLICA") && env("VAPID_PRIVADA"));
+
+let banco = null;
+function db() {
+  if (!banco) banco = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
+  return banco;
+}
+
+function erro(status, mensagem) { const e = new Error(mensagem); e.status = status; e.publico = true; return e; }
+
+const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
+const DATA = /^\d{4}-\d{2}-\d{2}$/;
+const ID = /^[a-z0-9]{4,40}$/i;
+
+function validarInscricao(i) {
+  if (!i || typeof i.endpoint !== "string" || i.endpoint.length > 600 || !SERVICOS_DE_PUSH.test(i.endpoint)) throw erro(400, "inscrição inválida");
+  if (typeof i.keys?.p256dh !== "string" || typeof i.keys?.auth !== "string" || i.keys.p256dh.length > 200 || i.keys.auth.length > 100) throw erro(400, "inscrição inválida");
+  return { endpoint: i.endpoint, keys: { p256dh: i.keys.p256dh, auth: i.keys.auth } };
+}
+
+function validarAgenda(corpo) {
+  let fuso = "America/Cuiaba";
+  try { if (typeof corpo.fuso === "string" && corpo.fuso.length < 60) { new Intl.DateTimeFormat("pt-BR", { timeZone: corpo.fuso }); fuso = corpo.fuso; } } catch {}
+  if (!Array.isArray(corpo.agenda) || corpo.agenda.length > 60) throw erro(400, "agenda inválida");
+  const agenda = corpo.agenda.map((l) => {
+    if (!ID.test(l?.id || "") || !HORA.test(l?.hora || "")) throw erro(400, "lembrete inválido");
+    return { id: l.id, hora: l.hora, todoDia: l.todoDia !== false, data: DATA.test(l.data || "") ? l.data : null, remedio: Boolean(l.remedio), criadoEm: Number(l.criadoEm) || 0 };
+  });
+  const hoje = DATA.test(corpo.hoje || "") ? corpo.hoje : null;
+  const feitos = (Array.isArray(corpo.feitos) ? corpo.feitos : []).filter((id) => ID.test(id)).slice(0, 60);
+  const adiados = Object.fromEntries(Object.entries(corpo.adiados && typeof corpo.adiados === "object" ? corpo.adiados : {})
+    .filter(([id, t]) => ID.test(id) && Number.isFinite(+t)).slice(0, 60).map(([id, t]) => [id, +t]));
+  return { fuso, agenda, hoje, feitos, adiados };
+}
+
+export async function atenderPush(corpo) {
+  if (corpo.acao === "push-chave") return { chave: pushConfigurado() ? env("VAPID_PUBLICA") : null };
+  if (!pushConfigurado()) throw erro(404, "avisos não configurados");
+  if (corpo.acao === "push-agenda") {
+    const inscricao = validarInscricao(corpo.inscricao);
+    const a = validarAgenda(corpo);
+    const { error } = await db().from(TABELA).upsert({
+      endpoint: inscricao.endpoint, inscricao, fuso: a.fuso, agenda: a.agenda,
+      hoje: a.hoje, feitos: a.feitos, adiados: a.adiados, atualizado_em: new Date().toISOString(),
+    }, { onConflict: "endpoint" });
+    if (error) throw new Error("banco: " + error.message);
+    return { ok: true };
+  }
+  if (corpo.acao === "push-sair") {
+    if (typeof corpo.endpoint !== "string") throw erro(400, "endpoint inválido");
+    await db().from(TABELA).delete().eq("endpoint", corpo.endpoint);
+    return { ok: true };
+  }
+  throw erro(400, "Ação desconhecida");
+}
+
+export async function disparar() {
+  webpush.setVapidDetails(env("VAPID_CONTATO") || "mailto:mobi@example.com", env("VAPID_PUBLICA"), env("VAPID_PRIVADA"));
+  const { data, error } = await db().from(TABELA).select("endpoint, inscricao, fuso, agenda, hoje, feitos, adiados").limit(5000);
+  if (error) throw new Error("banco: " + error.message);
+  let enviados = 0, removidos = 0;
+  await Promise.all((data || []).map(async (linha) => {
+    const devidos = devidosAgora(linha);
+    if (!devidos.length) return;
+    const remedio = devidos.some((l) => l.remedio);
+    const aviso = JSON.stringify({
+      titulo: remedio ? "Hora do remédio" : "Lembrete do Mobi",
+      corpo: "Toque aqui para o Mobi falar com você.",
+      id: devidos[0].id,
+      tag: "mobi-lembrete",
+    });
+    try {
+      await webpush.sendNotification(linha.inscricao, aviso, { TTL: 20 * 60, urgency: "high" });
+      enviados++;
+    } catch (e) {
+      if (e.statusCode === 404 || e.statusCode === 410) { // inscrição que não existe mais
+        await db().from(TABELA).delete().eq("endpoint", linha.endpoint);
+        removidos++;
+      } else console.error("push:", e.statusCode, e.body || e.message);
+    }
+  }));
+  return { ok: true, inscricoes: data?.length || 0, enviados, removidos };
+}
+
+// ================= index.ts =================
+// Mobi — função do Supabase. Guarda a chave do Gemini longe do celular.
+// POST {acao:"conversar"}   -> um turno de conversa no modo econômico
+// POST {acao:"falar"}       -> transforma a resposta em voz
+// POST {acao:"sessao"}      -> token travado para o modo ao vivo (Gemini Live)
+// POST {acao:"push-…"}      -> avisos com o app fechado (opcional)
+// POST {acao:"disparar"}    -> chamado pelo agendador (pg_cron) a cada minuto, com o cabeçalho x-mobi-cron
+//
+// Segredos (Supabase → Edge Functions → Secrets):
+//   GEMINI_API_KEY       sua chave do Gemini
+//   ORIGENS_PERMITIDAS   sites que podem usar, separados por vírgula (ex.: https://seuusuario.github.io). OBRIGATÓRIO.
+//   GEMINI_MODEL         opcional, modelo do modo ao vivo
+//   USAR_BUSCA           "false" para desligar a busca do Google no modo ao vivo
+//   LIMITE_DIARIO        opcional, máximo de pedidos por dia em cada instância (padrão 3000)
+//   VAPID_PUBLICA, VAPID_PRIVADA, VAPID_CONTATO, CRON_SEGREDO   opcionais, para os avisos com o app fechado
+//   DEBUG                "true" devolve detalhes dos erros (só para testar)
+
+
+// ---------- Limite de uso (por instância da função; é uma barreira, não um cofre) ----------
+// Os pedidos por minuto, por IP, de cada ação:
+const POR_MINUTO: Record<string, number> = { conversar: 24, falar: 40, sessao: 6, push: 12 };
+const contagem = new Map<string, { inicio: number; n: number }>();
+let dia = "", pedidosHoje = 0;
+
+function passou(ip: string, acao: string): boolean {
+  const hoje = new Date().toISOString().slice(0, 10);
+  if (hoje !== dia) { dia = hoje; pedidosHoje = 0; contagem.clear(); }
+  if (++pedidosHoje > Number(Deno.env.get("LIMITE_DIARIO") || 3000)) return false;
+  const tipo = acao.startsWith("push") ? "push" : acao;
+  const chave = `${ip}|${tipo}`;
+  const agora = Date.now();
+  const c = contagem.get(chave);
+  if (!c || agora - c.inicio > 60_000) { contagem.set(chave, { inicio: agora, n: 1 }); return true; }
+  c.n++;
+  if (contagem.size > 20_000) contagem.clear();
+  return c.n <= (POR_MINUTO[tipo] ?? 10);
+}
+
+function comparaSegura(a: string, b: string): boolean {
+  if (!a || !b || a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
 
 Deno.serve(async (req: Request) => {
+  const debug = Deno.env.get("DEBUG") === "true";
   const origem = req.headers.get("origin") ?? "";
-  const permitidas = (Deno.env.get("ORIGENS_PERMITIDAS") ?? "")
-    .split(",").map((s) => s.trim()).filter(Boolean);
-  const liberada = permitidas.length === 0 || permitidas.includes(origem);
+  const permitidas = (Deno.env.get("ORIGENS_PERMITIDAS") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  const liberada = permitidas.includes(origem);
 
   const cors = {
-    "Access-Control-Allow-Origin": liberada && origem ? origem : (permitidas[0] ?? "*"),
-    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Origin": liberada ? origem : (permitidas[0] ?? "null"),
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Access-Control-Allow-Headers": "content-type",
+    "Access-Control-Max-Age": "86400",
     "Vary": "Origin",
   };
   const json = (dados: unknown, status = 200) => new Response(JSON.stringify(dados), {
     status, headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
 
-  if (req.method === "OPTIONS") return new Response(null, { headers: cors });
+  if (req.method === "OPTIONS") return new Response(null, { status: liberada ? 204 : 403, headers: cors });
+  if (req.method !== "POST") return json({ erro: "Use POST" }, 405);
+
+  // Agendador do Supabase (servidor para servidor: não tem Origin)
+  const segredoCron = Deno.env.get("CRON_SEGREDO") ?? "";
+  if (req.headers.has("x-mobi-cron")) {
+    if (!comparaSegura(req.headers.get("x-mobi-cron") ?? "", segredoCron)) return json({ erro: "não autorizado" }, 401);
+    try { return json(await disparar()); } catch (e) { console.error("disparar:", e); return json({ erro: "falha ao disparar" }, 500); }
+  }
+
   if (!liberada) return json({ erro: "Origem não permitida" }, 403);
 
-  const chave = Deno.env.get("GEMINI_API_KEY");
+  const tamanho = Number(req.headers.get("content-length") || 0);
+  if (tamanho > LIMITES.corpoBytes) return json({ erro: "Pedido grande demais" }, 413);
+  let corpo: Record<string, unknown>;
   try {
-    if (req.method === "POST") {
-      const corpo = await req.json();
-      if (corpo.acao === "conversar") return json(await conversar({ chave, contents: corpo.contents, memoria: corpo.memoria }));
-      if (corpo.acao === "falar") return json(await falar({ chave, texto: corpo.texto, voz: corpo.voz }));
-      return json({ erro: "Ação desconhecida" }, 400);
-    }
-    const voz = new URL(req.url).searchParams.get("voz") ?? undefined;
-    return json(await montarSessao({
-      chave, modelo: Deno.env.get("GEMINI_MODEL"), voz,
+    const texto = await req.text();
+    if (texto.length > LIMITES.corpoBytes) return json({ erro: "Pedido grande demais" }, 413);
+    corpo = JSON.parse(texto);
+  } catch {
+    return json({ erro: "Pedido inválido" }, 400);
+  }
+  const acao = String(corpo?.acao ?? "");
+  const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "?";
+  if (!passou(ip, acao)) return json({ erro: "Muitos pedidos. Espere um pouco." }, 429);
+
+  try {
+    if (acao.startsWith("push-")) return json(await atenderPush(corpo));
+    const resposta = await atender(corpo, {
+      chave: Deno.env.get("GEMINI_API_KEY"),
+      modeloAoVivo: Deno.env.get("GEMINI_MODEL"),
       usarBusca: Deno.env.get("USAR_BUSCA") !== "false",
-    }));
+    }) as Record<string, unknown>;
+    if (!debug && "falhas" in resposta) delete resposta.falhas;
+    return json(resposta);
   } catch (erro) {
-    console.error("Falha:", erro);
-    const status = (erro as { status?: number }).status === 429 ? 429 : 500;
-    return json({ erro: String((erro as Error).message || erro).slice(0, 300) }, status);
+    const e = erro as { status?: number; message?: string; publico?: boolean };
+    console.error("Falha:", acao, e.message);
+    const status = e.status === 429 ? 429 : e.publico && e.status ? e.status : 502;
+    const mensagem = e.publico ? e.message : status === 429 ? "Sem cota no Gemini agora" : "Falha ao falar com o Gemini";
+    return json({ erro: mensagem, ...(debug ? { detalhe: String(e.message).slice(0, 300) } : {}) }, status);
   }
 });
