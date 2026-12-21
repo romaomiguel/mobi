@@ -8,6 +8,23 @@ import { createServer } from "node:https";
 import { networkInterfaces } from "node:os";
 import { atender } from "./supabase/functions/mobi-sessao/config.js";
 
+// Voz do Edge (Microsoft), só para teste no PC: grátis e sem cota, mas não é um serviço oficial.
+// Ligue com VOZ_EDGE no .env (ex.: pt-BR-FranciscaNeural). Se falhar, usa a voz do Gemini.
+const VOZ_EDGE = process.env.VOZ_EDGE?.trim();
+async function falarEdge(texto) {
+  const { MsEdgeTTS, OUTPUT_FORMAT } = await import("msedge-tts");
+  const tts = new MsEdgeTTS();
+  await tts.setMetadata(VOZ_EDGE, OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3);
+  const seguro = String(texto).slice(0, 1200).replace(/[<>&]/g, " ");
+  const { audioStream } = tts.toStream(seguro, { rate: process.env.VOZ_EDGE_VELOCIDADE || "+0%", pitch: process.env.VOZ_EDGE_TOM || "+0Hz" });
+  const partes = [];
+  for await (const c of audioStream) partes.push(c);
+  tts.close?.();
+  const audio = Buffer.concat(partes);
+  if (!audio.length) throw new Error("Edge não devolveu áudio");
+  return { audio: audio.toString("base64"), mime: "audio/mpeg", modelo: `edge:${VOZ_EDGE}` };
+}
+
 const app = express();
 app.use(express.json({ limit: "2mb" }));
 
@@ -27,6 +44,10 @@ app.post("/api/registro", (req, res) => {
 app.post("/api/sessao", async (req, res) => {
   try {
     if (String(req.body?.acao || "").startsWith("push-")) return res.json({ chave: null }); // avisos com app fechado: só no Supabase
+    if (VOZ_EDGE && req.body?.acao === "falar" && String(req.body.texto || "").trim()) {
+      try { return res.json(await falarEdge(req.body.texto)); }
+      catch (e) { console.error("Voz do Edge falhou, usando a do Gemini:", e?.message || e); }
+    }
     res.json(await atender(req.body, {
       chave: process.env.GEMINI_API_KEY,
       modeloAoVivo: process.env.GEMINI_MODEL,
@@ -41,7 +62,7 @@ app.post("/api/sessao", async (req, res) => {
 });
 
 const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => console.log(`Mobi rodando em http://localhost:${PORT}`));
+app.listen(PORT, () => console.log(`Mobi rodando em http://localhost:${PORT}${VOZ_EDGE ? ` | voz: ${VOZ_EDGE} (Edge)` : ""}`));
 
 // Teste no celular pela rede de casa: o microfone só funciona com https.
 // Crie o certificado uma vez com "npm run certificado".

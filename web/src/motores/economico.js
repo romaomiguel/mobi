@@ -234,18 +234,28 @@ async function falar(texto, g, { soCelular = false } = {}) {
   }
 }
 
-function tocarAudio(base64, mime) {
-  return new Promise((resolve) => {
-    garantirSom();
-    const taxa = Number((mime || "").match(/rate=(\d+)/)?.[1]) || 24000;
-    let pcm = base64ParaPCM(base64);
-    // corta o silêncio do começo e do fim
-    let ini = 0, fim = pcm.length;
-    while (ini < fim && Math.abs(pcm[ini]) < 400) ini++;
-    while (fim > ini && Math.abs(pcm[fim - 1]) < 400) fim--;
-    pcm = pcm.subarray(Math.max(0, ini - Math.round(taxa * 0.03)), Math.min(pcm.length, fim + Math.round(taxa * 0.12)));
-    if (!pcm.length) return resolve();
-    const buf = pcmParaBuffer(pcm, taxa);
+// Áudio comprimido (mp3/opus, ex.: voz do Edge no teste local) é decodificado pelo navegador;
+// o do Gemini chega em PCM cru.
+async function decodificar(base64, mime) {
+  if (/mpeg|mp3|ogg|opus|webm/i.test(mime || "")) {
+    const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+    return ctxSom().decodeAudioData(bytes.buffer);
+  }
+  const taxa = Number((mime || "").match(/rate=(\d+)/)?.[1]) || 24000;
+  let pcm = base64ParaPCM(base64);
+  // corta o silêncio do começo e do fim
+  let ini = 0, fim = pcm.length;
+  while (ini < fim && Math.abs(pcm[ini]) < 400) ini++;
+  while (fim > ini && Math.abs(pcm[fim - 1]) < 400) fim--;
+  pcm = pcm.subarray(Math.max(0, ini - Math.round(taxa * 0.03)), Math.min(pcm.length, fim + Math.round(taxa * 0.12)));
+  return pcm.length ? pcmParaBuffer(pcm, taxa) : null;
+}
+
+async function tocarAudio(base64, mime) {
+  garantirSom();
+  const buf = await decodificar(base64, mime);
+  if (!buf) return;
+  await new Promise((resolve) => {
     const fonte = ctxSom().createBufferSource();
     fonte.buffer = buf;
     fonte.connect(ctxSom().destination);
