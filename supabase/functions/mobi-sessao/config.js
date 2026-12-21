@@ -22,7 +22,8 @@ COMO VOCÊ É
 
 VOZ
 - Tudo o que você escreve é falado em voz alta. Nunca use listas, asteriscos, emojis, links ou abreviações.
-- Fale num ritmo calmo, tom quente e descontraído, com frases curtas, como numa conversa na cozinha.
+- Fale no ritmo natural de uma conversa, tom quente e descontraído, com frases curtas e claras.
+- A fala da pessoa pode chegar em áudio. Se não der para entender ou for só barulho, TV ou outra pessoa falando, pergunte com carinho, bem curto, se ela falou com você.
 - Horários falados por extenso do jeito brasileiro: "nove da manhã", "duas da tarde".
 
 O QUE VOCÊ SABE DA PESSOA
@@ -200,13 +201,25 @@ let falhas = []; // erros desta requisição, devolvidos para diagnóstico
 async function gerar(chave, modelos, corpo) {
   let ultimoErro;
   for (const modelo of modelos) {
-    const r = await fetch(`${API}${modelo}:generateContent`, {
+    let r = await fetch(`${API}${modelo}:generateContent`, {
       method: "POST",
       headers: { "x-goog-api-key": chave, "Content-Type": "application/json" },
       body: JSON.stringify(corpo),
     });
+    let texto = r.ok ? "" : await r.text();
+    // se o modelo não aceitar o ajuste de "pensamento", tenta sem ele
+    if (r.status === 400 && /thinking/i.test(texto) && corpo.generationConfig?.thinkingConfig) {
+      falhas.push(`${modelo} 400 thinking: ${texto.replace(/\s+/g, " ").slice(0, 120)}`);
+      corpo = { ...corpo, generationConfig: { ...corpo.generationConfig } };
+      delete corpo.generationConfig.thinkingConfig;
+      r = await fetch(`${API}${modelo}:generateContent`, {
+        method: "POST",
+        headers: { "x-goog-api-key": chave, "Content-Type": "application/json" },
+        body: JSON.stringify(corpo),
+      });
+      texto = r.ok ? "" : await r.text();
+    }
     if (r.ok) return { modelo, dados: await r.json() };
-    const texto = await r.text();
     ultimoErro = new Error(`${modelo} ${r.status}: ${texto.slice(0, 300)}`);
     ultimoErro.status = r.status;
     falhas.push(`${modelo} ${r.status}: ${texto.replace(/\s+/g, " ").slice(0, 160)}`);
@@ -251,6 +264,17 @@ export async function conversar({ chave, contents, memoria }) {
   if (!chave) throw new Error("Falta GEMINI_API_KEY");
   falhas = [];
   const historico = Array.isArray(contents) ? contents.slice(-40) : [];
+
+  // Se a pessoa falou em áudio, transcreve em paralelo (para o histórico e para a tela)
+  const ultimo = historico[historico.length - 1];
+  const audio = ultimo?.role === "user" ? ultimo.parts?.find((p) => p.inlineData) : null;
+  const transcrevendo = audio
+    ? gerar(chave, MODELOS_TEXTO, {
+      contents: [{ role: "user", parts: [{ text: "Transcreva exatamente o que a pessoa disse, em português do Brasil. Responda só com a transcrição, sem aspas. Se não houver fala, responda vazio." }, audio] }],
+      generationConfig: { temperature: 0, maxOutputTokens: 200, thinkingConfig: { thinkingLevel: "minimal" } },
+    }).then(({ dados }) => (dados.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("").trim())
+      .catch((e) => { falhas.push("transcrição: " + String(e.message).slice(0, 120)); return ""; })
+    : null;
   const novos = [];
   let modeloUsado = "", respostasPendentes = [];
 
@@ -259,7 +283,7 @@ export async function conversar({ chave, contents, memoria }) {
       systemInstruction: { parts: [{ text: `${INSTRUCOES}\n\n${memoria || ""}` }] },
       contents: [...historico, ...novos],
       tools: [{ functionDeclarations: [...FUNCOES, BUSCAR, VER_TEMPO] }],
-      generationConfig: { temperature: 0.8, maxOutputTokens: 400 },
+      generationConfig: { temperature: 0.8, maxOutputTokens: 400, thinkingConfig: { thinkingLevel: "minimal" } },
     });
     modeloUsado = modelo;
     const conteudo = dados.candidates?.[0]?.content || { role: "model", parts: [{ text: "" }] };
@@ -281,20 +305,24 @@ export async function conversar({ chave, contents, memoria }) {
     if (outras.length) { respostasPendentes = respostas; break; }
     novos.push({ role: "user", parts: respostas });
   }
-  return { novos, respostasPendentes, modelo: modeloUsado, falhas };
+  const transcricao = transcrevendo ? await transcrevendo : undefined;
+  return { novos, respostasPendentes, modelo: modeloUsado, falhas, ...(transcrevendo ? { transcricao } : {}) };
 }
 
 // ---------- Modo econômico: texto vira voz ----------
 export async function falar({ chave, texto, voz }) {
   if (!chave) throw new Error("Falta GEMINI_API_KEY");
   const vozFinal = VOZES.includes(voz) ? voz : "Achird";
-  const { modelo, dados } = await gerar(chave, MODELOS_VOZ, {
-    contents: [{ role: "user", parts: [{ text: `Leia em português do Brasil, com voz calorosa, calma e clara, como um neto carinhoso conversando com a avó:\n${String(texto).slice(0, 1200)}` }] }],
+  const pedido = (t) => gerar(chave, MODELOS_VOZ, {
+    contents: [{ role: "user", parts: [{ text: t }] }],
     generationConfig: {
       responseModalities: ["AUDIO"],
       speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: vozFinal } } },
     },
   });
+  const frase = String(texto).slice(0, 1200);
+  // com o jeito de falar; se o modelo de voz estranhar, só o texto
+  const { modelo, dados } = await pedido(`Diga com voz calorosa e animada, num ritmo ágil: ${frase}`).catch(() => pedido(frase));
   const parte = (dados.candidates?.[0]?.content?.parts || []).find((p) => p.inlineData?.data);
   if (!parte) throw new Error("sem áudio");
   return { audio: parte.inlineData.data, mime: parte.inlineData.mimeType || "audio/L16;rate=24000", modelo };
