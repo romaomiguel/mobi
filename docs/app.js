@@ -156,7 +156,7 @@ async function api(corpo) {
 // ---------- Som ----------
 let ctxSom = null;
 function garantirSom() {
-  if (!ctxSom) ctxSom = new AudioContext({ sampleRate: 24000 });
+  if (!ctxSom) ctxSom = new AudioContext(); // taxa padrão do aparelho: evita áudio engasgado
   if (ctxSom.state === "suspended") ctxSom.resume().catch(() => {});
 }
 document.addEventListener("pointerdown", garantirSom);
