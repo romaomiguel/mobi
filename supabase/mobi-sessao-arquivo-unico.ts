@@ -4,7 +4,7 @@
 export const VOZES = ["Achird", "Puck", "Umbriel", "Sadachbia", "Algieba", "Zubenelgenubi", "Charon", "Kore"];
 
 // Modelos de texto e de voz para o modo econômico, em ordem de preferência
-const MODELOS_TEXTO = ["gemini-2.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash"];
+const MODELOS_TEXTO = ["gemini-3.1-flash-lite", "gemini-2.5-flash-lite", "gemini-2.5-flash"];
 const MODELOS_VOZ = ["gemini-2.5-flash-preview-tts", "gemini-3.1-flash-tts-preview"];
 const API = "https://generativelanguage.googleapis.com/v1beta/models/";
 
@@ -18,6 +18,7 @@ COMO VOCÊ É
 - Faça perguntas por curiosidade de verdade, uma de cada vez, sobre o que ela acabou de contar.
 - Se ela ficar quieta ou não souber o que falar, aí sim puxe assunto, de leve, com algo do que você já sabe dela.
 - Não repita o nome dela toda hora. Não diga "como posso te ajudar".
+- Você não tem família, casa nem vida própria: nunca fale "meus netos", "minha avó" ou invente histórias sobre você. O assunto é sempre ela.
 
 VOZ
 - Tudo o que você escreve é falado em voz alta. Nunca use listas, asteriscos, emojis, links ou abreviações.
