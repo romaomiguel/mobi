@@ -59,7 +59,7 @@ window.MotorEconomico = (() => {
         const texto = (ultimo.parts || []).filter((p) => p.text && !p.thought).map((p) => p.text).join(" ").trim();
         if (texto) fala += (fala ? " " : "") + texto;
 
-        const chamadas = (ultimo.parts || []).filter((p) => p.functionCall && p.functionCall.name !== "buscar_na_internet");
+        const chamadas = (ultimo.parts || []).filter((p) => p.functionCall && !["buscar_na_internet", "ver_tempo"].includes(p.functionCall.name));
         if (!chamadas.length) break;
         const respostas = [
           ...(r.respostasPendentes || []),
