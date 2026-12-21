@@ -2,6 +2,7 @@
 // A função do Supabase monta a configuração inteira (instruções + memória) e a trava dentro do
 // token temporário: quem pegar o token não consegue usar a chave para outra coisa.
 import { api } from "../api.js";
+import { querParar, mobiSeDespediu } from "../despedida.js";
 import { dados } from "../dados.js";
 import { abrirMicrofone } from "../microfone.js";
 import { criarVigia } from "../silencio.js";
@@ -28,6 +29,7 @@ function enviar(obj) { if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.
 function pedirAoMobi(texto) { enviar({ clientContent: { turns: [{ role: "user", parts: [{ text: texto }] }], turnComplete: true } }); }
 
 // ---------- Silêncio ----------
+let falaDaPessoa = "";
 function vigiar() {
   if (!ws || encerrarAoTerminar || fontes.length) return;
   const o_que = vigia.tick();
@@ -103,7 +105,11 @@ async function aoReceber(evento) {
   const sc = msg.serverContent;
   if (!sc) return;
   if (sc.interrupted) pararSom();
-  if (sc.inputTranscription?.text?.trim()) { pessoaFalou(); mostrarOuvido(sc.inputTranscription.text.trim()); }
+  if (sc.inputTranscription?.text?.trim()) {
+    pessoaFalou();
+    falaDaPessoa += sc.inputTranscription.text;
+    mostrarOuvido(falaDaPessoa.trim());
+  }
   if (!ignorarAteFimDoTurno) {
     for (const p of sc.modelTurn?.parts || []) if (p.inlineData?.data) tocarPCM(p.inlineData.data);
     if (sc.outputTranscription?.text) {
@@ -112,7 +118,12 @@ async function aoReceber(evento) {
       novaFala = false;
     }
   }
-  if (sc.turnComplete) { novaFala = true; ignorarAteFimDoTurno = false; }
+  if (sc.turnComplete) {
+    // não depende da IA lembrar de encerrar: confere a frase inteira da pessoa e a despedida do Mobi
+    if (!encerrarAoTerminar && (querParar(falaDaPessoa) || mobiSeDespediu(legendaAtual))) pedirEncerrar();
+    falaDaPessoa = "";
+    novaFala = true; ignorarAteFimDoTurno = false;
+  }
 }
 
 
@@ -167,6 +178,7 @@ async function iniciar(opcoes) {
 }
 
 function parar() {
+  falaDaPessoa = "";
   const sock = ws; ws = null;
   if (sock && sock.readyState <= WebSocket.OPEN) sock.close(1000);
   pararSom();

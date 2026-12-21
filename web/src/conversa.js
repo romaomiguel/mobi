@@ -5,7 +5,7 @@ import { telefone } from "./util.js";
 import { avaliarAgenda, vencerTimers, semResposta, confirmar, adiar } from "./lembretes.js";
 import { executarFerramenta } from "./ferramentas.js";
 import { blocoMemoria } from "./memoria.js";
-import { mensagemDeErro } from "./api.js";
+import { mensagemDeErro, relatarErro } from "./api.js";
 import { garantirSom, tocarSinal } from "./som.js";
 import { MotorEconomico } from "./motores/economico.js";
 import { MotorAoVivo } from "./motores/aovivo.js";
@@ -84,6 +84,7 @@ export function encerrarConversa(texto, erro) {
     sessaoAtual = null;
     salvarDados();
   }
+  if (erro) relatarErro(erro);
   estado("parado", erro ? mensagemDeErro(erro) : texto || "Até mais! " + textoParado());
   mostrarAvisoCuidador();
   setTimeout(ouvirChamado, 800);

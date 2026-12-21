@@ -1,7 +1,8 @@
 // Jeito econômico de conversar.
 // O celular grava a fala e percebe sozinho quando a pessoa termina; a IA ouve o áudio e responde em
 // texto (Gemini Flash-Lite, barato); a resposta vira voz (Gemini TTS ou, sem cota, a voz do celular).
-import { api } from "../api.js";
+import { api, relatarErro } from "../api.js";
+import { querParar, mobiSeDespediu } from "../despedida.js";
 import { dados } from "../dados.js";
 import { aparar, textoDe } from "../historico.js";
 import { abrirMicrofone, volumeDe, paraWavBase64 } from "../microfone.js";
@@ -89,6 +90,7 @@ async function turno(entrada) {
       if (r.transcricao !== undefined && turnoUsuario.parts.some((p) => p.inlineData)) {
         turnoUsuario.parts = [{ text: r.transcricao || "(fala que não deu para entender)" }];
         mostrarOuvido(r.transcricao);
+        if (querParar(r.transcricao)) encerrarDepois = true; // não depende da IA lembrar de encerrar
       }
       const novos = Array.isArray(r.novos) ? r.novos : [];
       historico.push(...novos);
@@ -122,6 +124,8 @@ async function turno(entrada) {
     await falar("Desculpa, a internet falhou aqui. Pode falar de novo?", g, { soCelular: true });
   }
 
+  if (fala && mobiSeDespediu(fala)) encerrarDepois = true;
+  if (encerrarDepois && !fala) fala = `Tá bom${dados.nome ? ", " + dados.nome : ""}! É só chamar “Mobi” quando quiser.`;
   if (fala) await falar(fala, g);
   if (g !== geracao) return;
   ocupado = false;
@@ -192,12 +196,6 @@ function limparTexto(t) {
   return t.replace(/\*+|#+|`+|_{2,}/g, "").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/https?:\/\/\S+/g, "").replace(/\s+/g, " ").trim();
 }
 
-// Primeira frase separada do resto: o Mobi começa a falar assim que ela fica pronta
-function dividir(texto) {
-  const m = texto.match(/^(.{20,160}?[.!?])\s+(.+)$/s);
-  return m && texto.length > 90 ? [m[1], m[2]] : [texto];
-}
-
 async function falar(texto, g, { soCelular = false } = {}) {
   texto = limparTexto(texto);
   if (!texto) return;
@@ -209,7 +207,7 @@ async function falar(texto, g, { soCelular = false } = {}) {
   falandoAgora = true;
   try {
     if (!soCelular && !dados.vozCelular && Date.now() > vozIAPausadaAte) {
-      const partes = dividir(texto);
+      const partes = [texto]; // um pedido por resposta: a cota da voz natural é pequena
       const pedidos = partes.map((p) => api({ acao: "falar", texto: p, voz: dados.voz }, { tempo: 20000, tentativas: 1 }));
       pedidos.forEach((p) => p.catch(() => {}));
       for (let i = 0; i < partes.length; i++) {
@@ -221,6 +219,7 @@ async function falar(texto, g, { soCelular = false } = {}) {
         } catch (erro) {
           if (!vivo()) return;
           console.warn("Voz da IA indisponível, usando a do celular:", erro.message);
+          relatarErro(Object.assign(new Error("Voz natural indisponível, usando a do celular"), { status: erro.status, detalhe: erro.detalhe }));
           vozIAPausadaAte = Date.now() + (erro.status === 429 ? 30 : 5) * 60 * 1000;
           await falarCelular(partes.slice(i).join(" "), vivo);
           return;

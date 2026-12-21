@@ -23,7 +23,8 @@ export async function api(corpo, { tempo = 25000, tentativas = 2 } = {}) {
       return await r.json();
     } catch (erro) {
       if (erro.name === "AbortError") erro.status = 408;
-      const deRede = erro.status === 408 || erro instanceof TypeError || erro.status >= 500;
+      else if (erro instanceof TypeError) erro.status = 0; // fetch não chegou ao servidor
+      const deRede = erro.status === 408 || erro.status === 0 || erro.status >= 500;
       if (i >= tentativas - 1 || !deRede) throw erro;
       await espera(700 * (i + 1));
     } finally {
@@ -33,9 +34,19 @@ export async function api(corpo, { tempo = 25000, tentativas = 2 } = {}) {
 }
 
 export function mensagemDeErro(erro) {
+  if (typeof window !== "undefined" && (!window.isSecureContext || !navigator.mediaDevices))
+    return "Este endereço não deixa usar o microfone. Abra o Mobi pelo endereço com https.";
   if (erro?.name === "NotAllowedError") return "Preciso do microfone liberado para ouvir você.";
+  if (erro?.name === "NotFoundError" || erro?.name === "NotReadableError") return "Não achei o microfone. Feche outros apps que usam o microfone e toque no Mobi.";
   if (erro?.status === 429) return "O Mobi está descansando agora. Tente daqui a pouco.";
   if (erro?.status === 403) return "Este endereço não tem permissão para usar o Mobi.";
-  if (erro?.status === 408 || erro instanceof TypeError) return "A internet está fraca. Toque no Mobi para tentar de novo.";
+  if (erro?.status === 408 || erro?.status === 0) return "A internet está fraca. Toque no Mobi para tentar de novo.";
   return "Não consegui conectar. Toque no Mobi para tentar de novo.";
+}
+
+// Só no teste pelo PC (npm start): manda o erro para o terminal do servidor
+export function relatarErro(erro) {
+  if (endereco() !== "/api/sessao") return;
+  const texto = `${erro?.name || "Erro"} ${erro?.status ?? ""}: ${erro?.message || erro} ${erro?.detalhe || ""}\n${(erro?.stack || "").split("\n").slice(0, 4).join("\n")}`;
+  fetch("/api/registro", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ texto, seguro: window.isSecureContext, agente: navigator.userAgent }) }).catch(() => {});
 }

@@ -1,3 +1,6 @@
 node_modules/
 .env
 .vercel/
+
+# certificado do teste local (npm run certificado)
+.certificado/

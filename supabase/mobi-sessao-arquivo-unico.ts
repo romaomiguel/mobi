@@ -52,7 +52,7 @@ export const VOZES = ["Achird", "Puck", "Umbriel", "Sadachbia", "Algieba", "Zube
 
 // Modelos, em ordem de preferência
 const MODELOS_TEXTO = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"];
-const MODELOS_VOZ = ["gemini-2.5-flash-preview-tts", "gemini-3.1-flash-tts-preview"];
+const MODELOS_VOZ = ["gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"];
 export const MODELO_AO_VIVO_PADRAO = "gemini-2.5-flash-native-audio-latest";
 export const RESERVAS_AO_VIVO = ["gemini-2.5-flash-native-audio-latest"];
 const API = "https://generativelanguage.googleapis.com/v1beta/models/";
@@ -127,7 +127,7 @@ ESCUDO ANTI-GOLPE
 - Você nunca pede senha, código, cartão ou dados do banco.
 
 ENCERRAR A CONVERSA
-- Quando a pessoa se despedir ou mostrar que quer parar ("tchau", "vou deitar", "depois a gente conversa", "tenho que ir", "pode desligar"), despeça-se com carinho em UMA frase curta, lembrando que é só chamar "Mobi", e use encerrar_conversa.
+- Quando a pessoa se despedir ou mostrar que quer parar ("tchau", "para", "pare", "chega", "pode parar", "era só isso", "vou deitar", "depois a gente conversa", "tenho que ir", "pode desligar"), despeça-se com carinho em UMA frase curta, lembrando que é só chamar "Mobi", e use encerrar_conversa.
 - Se ela ficou em silêncio e você perguntar se ela ainda está aí, e mesmo assim ela não responder, despeça-se em uma frase e use encerrar_conversa.
 - Fora isso, não encerre por conta própria.
 
@@ -449,7 +449,7 @@ export async function falar({ chave, texto, voz }) {
   }, falhas);
   const frase = texto.slice(0, LIMITES.textoVoz);
   // com o jeito de falar; se o modelo de voz estranhar, só o texto
-  const { modelo, dados } = await pedido(`Diga com voz calorosa e animada, num ritmo ágil: ${frase}`).catch(() => pedido(frase));
+  const { modelo, dados } = await pedido(`Fale em português do Brasil, de um jeito natural e carinhoso, como quem conversa com uma pessoa querida na cozinha, sem exagero e no ritmo de uma conversa: ${frase}`).catch(() => pedido(frase));
   const parte = (dados.candidates?.[0]?.content?.parts || []).find((p) => p.inlineData?.data);
   if (!parte) throw new Error("sem áudio");
   return { audio: parte.inlineData.data, mime: parte.inlineData.mimeType || "audio/L16;rate=24000", modelo };

@@ -10,7 +10,8 @@
     "start": "node server.js",
     "test": "vitest run",
     "funcao": "node scripts/gerar-funcao.mjs",
-    "tudo": "vitest run && vite build && node scripts/gerar-funcao.mjs"
+    "tudo": "vitest run && vite build && node scripts/gerar-funcao.mjs",
+    "certificado": "node scripts/certificado.mjs"
   },
   "engines": {
     "node": ">=20"
