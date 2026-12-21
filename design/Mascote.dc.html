@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Mobi: expressões do mascote</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 1040px; height: 600px; box-sizing: border-box; padding: 56px; background: {{p.bg}}; font-family: Nunito, system-ui, sans-serif; color: {{p.ink}}; display: flex; flex-direction: column; gap: 28px">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<h1 style="margin: 0; font-size: 40px; font-weight: 900">O Mobi tem quatro jeitos de estar com a pessoa</h1>
+<p style="margin: 0; font-size: 18px; color: {{p.soft}}; max-width: 760px">Uma pelúcia macia com o rosto numa janelinha clara e um tufo em forma de balão de fala, a marca do Mobi. Cada expressão corresponde a um momento, para a pessoa entender o que acontece só de olhar.</p>
+</div>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; flex-grow: 1">
+<div style="background: #FFFFFF; border: 1.5px solid {{p.line}}; border-radius: 28px; padding: 24px 16px; display: flex; flex-direction: column; align-items: center; gap: 14px">
+<dc-import name="Mobi" paleta="menta" expressao="acenando" size="200" uid="e1" hint-size="200px,220px"></dc-import>
+<h2 style="margin: 0; font-size: 24px; font-weight: 900">Acenando</h2>
+<p style="margin: 0; font-size: 16px; color: {{p.soft}}; text-align: center">Quando aparece com um lembrete</p>
+</div>
+<div style="background: #FFFFFF; border: 1.5px solid {{p.line}}; border-radius: 28px; padding: 24px 16px; display: flex; flex-direction: column; align-items: center; gap: 14px">
+<dc-import name="Mobi" paleta="menta" expressao="ouvindo" size="200" uid="e2" hint-size="200px,220px"></dc-import>
+<h2 style="margin: 0; font-size: 24px; font-weight: 900">Ouvindo</h2>
+<p style="margin: 0; font-size: 16px; color: {{p.soft}}; text-align: center">Quietinho e atento, esperando a vez dela</p>
+</div>
+<div style="background: #FFFFFF; border: 1.5px solid {{p.line}}; border-radius: 28px; padding: 24px 16px; display: flex; flex-direction: column; align-items: center; gap: 14px">
+<dc-import name="Mobi" paleta="menta" expressao="falando" size="200" uid="e3" hint-size="200px,220px"></dc-import>
+<h2 style="margin: 0; font-size: 24px; font-weight: 900">Falando</h2>
+<p style="margin: 0; font-size: 16px; color: {{p.soft}}; text-align: center">Boca aberta, mexendo enquanto a voz toca</p>
+</div>
+<div style="background: #FFFFFF; border: 1.5px solid {{p.line}}; border-radius: 28px; padding: 24px 16px; display: flex; flex-direction: column; align-items: center; gap: 14px">
+<dc-import name="Mobi" paleta="menta" expressao="piscando" size="200" uid="e4" hint-size="200px,220px"></dc-import>
+<h2 style="margin: 0; font-size: 24px; font-weight: 900">Piscando</h2>
+<p style="margin: 0; font-size: 16px; color: {{p.soft}}; text-align: center">Recado da família ou boa notícia chegando</p>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"paleta":{"editor":"enum","options":["pessego","lavanda","salvia"],"default":"pessego"},"$preview":{"width":1040,"height":600}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const P = {
+      pessego: { bg: '#FFF8F4', line: '#F3DED5', ink: '#3A2A33', soft: '#6E5C64' },
+      lavanda: { bg: '#FAF8FD', line: '#E7E0F3', ink: '#2E2640', soft: '#625A75' },
+      salvia: { bg: '#F6FAF7', line: '#DCEAE1', ink: '#1F3529', soft: '#55695E' }
+    };
+    const paleta = this.props.paleta ?? 'pessego';
+    return { paleta, p: P[paleta] ?? P.pessego };
+  }
+}
+</script>
+</body>
+</html>

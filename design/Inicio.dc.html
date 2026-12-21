@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Mobi: início</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; padding: 24px 22px; background: {{p.bg}}; font-family: Nunito, system-ui, sans-serif; color: {{p.ink}}; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; align-items: center; justify-content: space-between; height: 48px">
+<span style="display: flex; align-items: center; gap: 8px; font-size: 22px; font-weight: 900"><span style="width: 12px; height: 12px; border-radius: 50%; background: {{p.primary}}"></span>Mobi</span>
+<button aria-label="Ajustes da família" style="width: 48px; height: 48px; border-radius: 16px; border: 1.5px solid {{p.line}}; background: #FFFFFF; display: flex; align-items: center; justify-content: center; color: {{p.soft}}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"></path></svg></button>
+</div>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 17px; font-weight: 700; color: {{p.soft}}">Domingo, 20 de dezembro</span>
+<h1 style="margin: 0; font-size: 34px; font-weight: 900; line-height: 1.15">Bom dia, Dona Maria!</h1>
+</div>
+<div style="display: flex; justify-content: center">
+<div style="width: 250px; height: 250px; border-radius: 50%; background: {{p.halo}}; display: flex; align-items: center; justify-content: center">
+<dc-import name="Mobi" paleta="{{paleta}}" expressao="acenando" size="220" uid="i1" hint-size="220px,220px"></dc-import>
+</div>
+</div>
+<div style="align-self: center; display: flex; align-items: center; gap: 10px; padding: 12px 20px; border-radius: 999px; background: #FFFFFF; border: 1.5px solid {{p.line}}; font-size: 19px; font-weight: 700">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="{{p.accent}}" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg>
+Diga “Mobi” ou toque nele
+</div>
+<div style="background: #FFFFFF; border: 1.5px solid {{p.line}}; border-radius: 24px; padding: 18px 20px; display: flex; flex-direction: column; gap: 14px">
+<span style="font-size: 15px; font-weight: 800; color: {{p.soft}}; letter-spacing: 1px">HOJE</span>
+<div style="display: flex; align-items: center; gap: 14px">
+<span style="width: 44px; height: 44px; border-radius: 14px; background: {{p.accentSoft}}; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="{{p.accent}}" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="8" width="18" height="8" rx="4" transform="rotate(-35 12 12)"></rect><path d="M9.5 8.5l5 7"></path></svg></span>
+<div style="display: flex; flex-direction: column"><span style="font-size: 19px; font-weight: 800">9h · Remédio da manhã</span><span style="font-size: 16px; color: {{p.soft}}">Depois do café</span></div>
+</div>
+<div style="display: flex; align-items: center; gap: 14px">
+<span style="width: 44px; height: 44px; border-radius: 14px; background: {{p.accentSoft}}; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="{{p.accent}}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21h16M5 21v-7h14v7M8 14v-3M12 14v-3M16 14v-3M8 7v1M12 6v2M16 7v1"></path></svg></span>
+<div style="display: flex; flex-direction: column"><span style="font-size: 19px; font-weight: 800">Aniversário da Júlia</span><span style="font-size: 16px; color: {{p.soft}}">Sua neta faz 15 anos</span></div>
+</div>
+</div>
+<a href="Conversa.dc.html" style="margin-top: auto; display: flex; align-items: center; justify-content: center; gap: 10px; height: 68px; border-radius: 22px; background: {{p.primary}}; color: {{p.onPrimary}}; font-size: 22px; font-weight: 900; text-decoration: none">Conversar com o Mobi</a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"paleta":{"editor":"enum","options":["ipe","horta","ceu"],"default":"ipe"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const P = {
+      ipe: { bg: '#FFFBF2', line: '#F1E6CC', halo: '#FFEDB8', primary: '#F5BE1B', onPrimary: '#2B2238', accent: '#7A4FB0', accentSoft: '#F3ECFA', ink: '#2B2238', soft: '#5F566C' },
+      horta: { bg: '#F7FBF8', line: '#DCEFE4', halo: '#D6F3E4', primary: '#45C48B', onPrimary: '#17352A', accent: '#B8481C', accentSoft: '#FFEDE4', ink: '#17352A', soft: '#557064' },
+      ceu: { bg: '#F5F8FC', line: '#DCE6F3', halo: '#DDE9FB', primary: '#2F6FC6', onPrimary: '#FFFFFF', accent: '#9A5A08', accentSoft: '#FFF3E0', ink: '#14284A', soft: '#5A6B85' }
+    };
+    const paleta = this.props.paleta ?? 'ipe';
+    return { paleta, p: P[paleta] ?? P.ipe };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Mobi: recado da família</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; padding: 24px 22px; background: {{p.bg}}; font-family: Nunito, system-ui, sans-serif; color: {{p.ink}}; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; align-items: center; justify-content: space-between; height: 48px">
+<span style="display: flex; align-items: center; gap: 8px; font-size: 22px; font-weight: 900"><span style="width: 12px; height: 12px; border-radius: 50%; background: {{p.primary}}"></span>Mobi</span>
+<span style="padding: 8px 14px; border-radius: 999px; background: {{p.accentSoft}}; color: {{p.accent}}; font-size: 16px; font-weight: 800">Recado novo</span>
+</div>
+<div style="display: flex; justify-content: center">
+<div style="width: 180px; height: 180px; border-radius: 50%; background: {{p.halo}}; display: flex; align-items: center; justify-content: center">
+<dc-import name="Mobi" paleta="{{paleta}}" expressao="piscando" size="160" uid="r1" hint-size="160px,160px"></dc-import>
+</div>
+</div>
+<h1 style="margin: 0; font-size: 30px; font-weight: 900; line-height: 1.2; text-align: center">A Júlia mandou um recado pra senhora</h1>
+<div style="background: #FFFFFF; border: 1.5px solid {{p.line}}; border-radius: 24px; padding: 18px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: center; gap: 12px">
+<span style="width: 48px; height: 48px; border-radius: 50%; background: {{p.accent}}; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 900">J</span>
+<div style="display: flex; flex-direction: column"><span style="font-size: 19px; font-weight: 800">Júlia</span><span style="font-size: 16px; color: {{p.soft}}">Neta · hoje, 8h40</span></div>
+</div>
+<div style="display: flex; align-items: center; gap: 14px">
+<button aria-label="Ouvir o recado" style="width: 64px; height: 64px; border-radius: 50%; border: none; background: {{p.primary}}; color: {{p.onPrimary}}; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"></path></svg></button>
+<div style="flex-grow: 1; display: flex; align-items: center; gap: 4px; height: 40px" aria-hidden="true">
+<span style="width: 5px; height: 12px; border-radius: 3px; background: {{p.accent}}"></span><span style="width: 5px; height: 24px; border-radius: 3px; background: {{p.accent}}"></span><span style="width: 5px; height: 34px; border-radius: 3px; background: {{p.accent}}"></span><span style="width: 5px; height: 18px; border-radius: 3px; background: {{p.accent}}"></span><span style="width: 5px; height: 28px; border-radius: 3px; background: {{p.accent}}"></span><span style="width: 5px; height: 14px; border-radius: 3px; background: {{p.line}}"></span><span style="width: 5px; height: 30px; border-radius: 3px; background: {{p.line}}"></span><span style="width: 5px; height: 20px; border-radius: 3px; background: {{p.line}}"></span><span style="width: 5px; height: 26px; border-radius: 3px; background: {{p.line}}"></span><span style="width: 5px; height: 12px; border-radius: 3px; background: {{p.line}}"></span><span style="width: 5px; height: 22px; border-radius: 3px; background: {{p.line}}"></span><span style="width: 5px; height: 16px; border-radius: 3px; background: {{p.line}}"></span>
+</div>
+<span style="font-size: 17px; font-weight: 800; color: {{p.soft}}">0:24</span>
+</div>
+</div>
+<div style="margin-top: auto; display: flex; flex-direction: column; gap: 12px">
+<a href="Conversa.dc.html" style="display: flex; align-items: center; justify-content: center; gap: 10px; height: 68px; border-radius: 22px; background: {{p.primary}}; color: {{p.onPrimary}}; font-size: 22px; font-weight: 900; text-decoration: none"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg>Responder falando</a>
+<a href="Inicio.dc.html" style="display: flex; align-items: center; justify-content: center; height: 60px; border-radius: 20px; border: 2px solid {{p.line}}; background: #FFFFFF; color: {{p.ink}}; font-size: 20px; font-weight: 800; text-decoration: none">Ligar para a Júlia</a>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"paleta":{"editor":"enum","options":["ipe","horta","ceu"],"default":"ipe"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const P = {
+      ipe: { bg: '#FFFBF2', line: '#F1E6CC', halo: '#FFEDB8', primary: '#F5BE1B', onPrimary: '#2B2238', accent: '#7A4FB0', accentSoft: '#F3ECFA', ink: '#2B2238', soft: '#5F566C' },
+      horta: { bg: '#F7FBF8', line: '#DCEFE4', halo: '#D6F3E4', primary: '#45C48B', onPrimary: '#17352A', accent: '#B8481C', accentSoft: '#FFEDE4', ink: '#17352A', soft: '#557064' },
+      ceu: { bg: '#F5F8FC', line: '#DCE6F3', halo: '#DDE9FB', primary: '#2F6FC6', onPrimary: '#FFFFFF', accent: '#9A5A08', accentSoft: '#FFF3E0', ink: '#14284A', soft: '#5A6B85' }
+    };
+    const paleta = this.props.paleta ?? 'ipe';
+    return { paleta, p: P[paleta] ?? P.ipe };
+  }
+}
+</script>
+</body>
+</html>

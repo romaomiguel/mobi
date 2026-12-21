@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Mobi: chamado por voz</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #E9E4E1; font-family: Nunito, system-ui, sans-serif; color: {{p.ink}}">
+<div style="position: absolute; inset: 0; padding: 72px 28px; box-sizing: border-box; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 64px; gap: 28px 22px; opacity: 0.55" aria-hidden="true">
+<div style="border-radius: 18px; background: #CFC6C2"></div><div style="border-radius: 18px; background: #D8CFCB"></div><div style="border-radius: 18px; background: #CFC6C2"></div><div style="border-radius: 18px; background: #D8CFCB"></div>
+<div style="border-radius: 18px; background: #D8CFCB"></div><div style="border-radius: 18px; background: #CFC6C2"></div><div style="border-radius: 18px; background: #D8CFCB"></div><div style="border-radius: 18px; background: #CFC6C2"></div>
+<div style="border-radius: 18px; background: #CFC6C2"></div><div style="border-radius: 18px; background: #D8CFCB"></div><div style="border-radius: 18px; background: #CFC6C2"></div><div style="border-radius: 18px; background: #D8CFCB"></div>
+</div>
+<div style="position: absolute; left: 0; right: 0; bottom: 0; background: {{p.bg}}; border-radius: 32px 32px 0 0; padding: 22px 22px 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 -8px 30px rgba(58, 42, 51, 0.12)">
+<div style="align-self: center; width: 48px; height: 5px; border-radius: 3px; background: {{p.line}}"></div>
+<div style="display: flex; align-items: center; gap: 14px">
+<div style="width: 96px; height: 96px; border-radius: 50%; background: {{p.halo}}; display: flex; align-items: center; justify-content: center; flex-shrink: 0">
+<dc-import name="Mobi" paleta="menta" expressao="falando" size="82" uid="h1" hint-size="82px,90px"></dc-import>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 15px; font-weight: 800; color: {{p.accent}}; letter-spacing: 1px">VOCÊ DISSE</span>
+<span style="font-size: 19px; line-height: 1.35">“Mobi, que dia é hoje? Tenho médico essa semana?”</span>
+</div>
+</div>
+<div style="background: #FFFFFF; border: 1.5px solid {{p.line}}; border-radius: 24px; padding: 18px 20px">
+<p style="margin: 0; font-size: 24px; font-weight: 700; line-height: 1.4">Hoje é domingo, dia 20. Seu médico é na quarta, às 14h. Na terça eu te lembro.</p>
+</div>
+<div style="display: flex; align-items: center; justify-content: center; gap: 10px; color: {{p.soft}}; font-size: 17px; font-weight: 700">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="{{p.accent}}" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg>
+Pode continuar falando
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"paleta":{"editor":"enum","options":["pessego","lavanda","salvia"],"default":"pessego"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const P = {
+      pessego: { bg: '#FFF8F4', line: '#F3DED5', halo: '#E1F3EB', primary: '#4A2F45', onPrimary: '#FFFFFF', accent: '#9C4F3E', accentSoft: '#FBE9E2', ink: '#3A2A33', soft: '#6E5C64', night: '#3A2A33' },
+      lavanda: { bg: '#FAF8FD', line: '#E7E0F3', halo: '#EEE6FA', primary: '#3F3466', onPrimary: '#FFFFFF', accent: '#6B4FA8', accentSoft: '#F0EAFB', ink: '#2E2640', soft: '#625A75', night: '#2E2640' },
+      salvia: { bg: '#F6FAF7', line: '#DCEAE1', halo: '#E2F1E7', primary: '#24473A', onPrimary: '#FFFFFF', accent: '#2F7A5A', accentSoft: '#E6F3EB', ink: '#1F3529', soft: '#55695E', night: '#1F3529' }
+    };
+    const paleta = this.props.paleta ?? 'pessego';
+    return { paleta, p: P[paleta] ?? P.pessego };
+  }
+}
+</script>
+</body>
+</html>
