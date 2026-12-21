@@ -4,7 +4,7 @@
 export const VOZES = ["Achird", "Puck", "Umbriel", "Sadachbia", "Algieba", "Zubenelgenubi", "Charon", "Kore"];
 
 // Modelos de texto e de voz para o modo econômico, em ordem de preferência
-const MODELOS_TEXTO = ["gemini-3.1-flash-lite", "gemini-2.5-flash-lite", "gemini-2.5-flash"];
+const MODELOS_TEXTO = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"];
 const MODELOS_VOZ = ["gemini-2.5-flash-preview-tts", "gemini-3.1-flash-tts-preview"];
 const API = "https://generativelanguage.googleapis.com/v1beta/models/";
 
@@ -44,7 +44,7 @@ DIA A DIA
 - Aniversários: se ela contar o aniversário de alguém, use salvar_aniversario. No dia, lembre e sugira ligar ou mandar mensagem.
 - Mensagem para a família: ajude a escrever, leia para ela confirmar e só então use enviar_mensagem_familiar.
 - Ligar para alguém: use ligar_para_familiar. Se a pessoa ainda não estiver nos contatos, peça o nome e o número e use salvar_contato.
-- Para fatos do dia a dia (tempo, notícias, horário de novela, datas), pesquise em vez de chutar.
+- Para o tempo, use ver_tempo (se não souber a cidade, pergunte ou use a que está na memória). Para outros fatos do dia a dia (notícias, horário de novela, datas), pesquise em vez de chutar.
 
 BOM DIA
 - Se receber o aviso de que é a primeira conversa do dia, dê bom dia, diga o dia da semana e conte em poucas palavras os lembretes e aniversários de hoje, se houver. Depois devolva a vez.
@@ -195,6 +195,8 @@ export async function montarSessao({ chave, modelo, voz, usarBusca = true, chave
 // ---------- Chamada ao Gemini com troca automática de modelo ----------
 const TROCA = /quota|exhausted|not found|not supported|unavailable|overloaded|limit/i;
 
+let falhas = []; // erros desta requisição, devolvidos para diagnóstico
+
 async function gerar(chave, modelos, corpo) {
   let ultimoErro;
   for (const modelo of modelos) {
@@ -207,6 +209,7 @@ async function gerar(chave, modelos, corpo) {
     const texto = await r.text();
     ultimoErro = new Error(`${modelo} ${r.status}: ${texto.slice(0, 300)}`);
     ultimoErro.status = r.status;
+    falhas.push(`${modelo} ${r.status}: ${texto.replace(/\s+/g, " ").slice(0, 160)}`);
     if (!(r.status === 429 || r.status === 404 || r.status >= 500 || TROCA.test(texto))) break;
   }
   throw ultimoErro;
@@ -220,11 +223,33 @@ async function buscar(chave, pergunta) {
   return (dados.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("").trim() || "Não encontrei nada confiável.";
 }
 
+// ---------- Tempo (Open-Meteo: grátis, sem chave) ----------
+const VER_TEMPO = {
+  name: "ver_tempo",
+  description: "Previsão do tempo de hoje e amanhã numa cidade (temperatura e chance de chuva). Use para qualquer pergunta sobre o tempo.",
+  parameters: obj({ cidade: T("STRING", { description: "Cidade, ex.: 'Cuiabá'" }) }, ["cidade"]),
+};
+const CEU = { 0: "céu limpo", 1: "quase sem nuvens", 2: "parcialmente nublado", 3: "nublado", 45: "neblina", 48: "neblina", 51: "garoa fraca", 53: "garoa", 55: "garoa forte", 61: "chuva fraca", 63: "chuva", 65: "chuva forte", 80: "pancadas de chuva", 81: "pancadas de chuva", 82: "pancadas fortes de chuva", 95: "trovoadas", 96: "trovoadas com granizo", 99: "trovoadas com granizo" };
+async function verTempo(cidade) {
+  const g = await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=1&language=pt&name=${encodeURIComponent(cidade || "Cuiabá")}`).then((r) => r.json());
+  const lugar = g.results?.[0];
+  if (!lugar) return `Não achei a cidade ${cidade}.`;
+  const p = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lugar.latitude}&longitude=${lugar.longitude}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code&timezone=auto&forecast_days=2`).then((r) => r.json());
+  const d = p.daily;
+  const dia = (i) => `${CEU[d.weather_code[i]] || "tempo variável"}, mínima de ${Math.round(d.temperature_2m_min[i])} e máxima de ${Math.round(d.temperature_2m_max[i])} graus, ${d.precipitation_probability_max[i] ?? 0}% de chance de chuva`;
+  return `${lugar.name}: agora ${Math.round(p.current.temperature_2m)} graus e ${CEU[p.current.weather_code] || "tempo variável"}. Hoje: ${dia(0)}. Amanhã: ${dia(1)}. Fonte: Open-Meteo.`;
+}
+const FERRAMENTAS_SERVIDOR = {
+  buscar_na_internet: async (chave, a) => buscar(chave, a.pergunta || ""),
+  ver_tempo: async (_chave, a) => verTempo(a.cidade),
+};
+
 // ---------- Modo econômico: um turno de conversa em texto ----------
 // Recebe o histórico; resolve as buscas aqui; devolve o que entrou no histórico.
 // Outras ferramentas (lembretes, contatos…) são executadas no celular.
 export async function conversar({ chave, contents, memoria }) {
   if (!chave) throw new Error("Falta GEMINI_API_KEY");
+  falhas = [];
   const historico = Array.isArray(contents) ? contents.slice(-40) : [];
   const novos = [];
   let modeloUsado = "", respostasPendentes = [];
@@ -233,7 +258,7 @@ export async function conversar({ chave, contents, memoria }) {
     const { modelo, dados } = await gerar(chave, MODELOS_TEXTO, {
       systemInstruction: { parts: [{ text: `${INSTRUCOES}\n\n${memoria || ""}` }] },
       contents: [...historico, ...novos],
-      tools: [{ functionDeclarations: [...FUNCOES, BUSCAR] }],
+      tools: [{ functionDeclarations: [...FUNCOES, BUSCAR, VER_TEMPO] }],
       generationConfig: { temperature: 0.8, maxOutputTokens: 400 },
     });
     modeloUsado = modelo;
@@ -242,21 +267,21 @@ export async function conversar({ chave, contents, memoria }) {
     conteudo.parts = conteudo.parts || [];
     novos.push(conteudo);
 
-    const buscas = conteudo.parts.filter((p) => p.functionCall?.name === "buscar_na_internet");
+    const buscas = conteudo.parts.filter((p) => FERRAMENTAS_SERVIDOR[p.functionCall?.name]);
     if (!buscas.length) break;
-    const outras = conteudo.parts.filter((p) => p.functionCall && p.functionCall.name !== "buscar_na_internet");
+    const outras = conteudo.parts.filter((p) => p.functionCall && !FERRAMENTAS_SERVIDOR[p.functionCall.name]);
     const respostas = [];
     for (const p of buscas) {
       let resultado;
-      try { resultado = await buscar(chave, p.functionCall.args?.pergunta || ""); }
-      catch { resultado = "A busca falhou agora. Diga que não conseguiu conferir."; }
-      respostas.push({ functionResponse: { name: "buscar_na_internet", response: { resultado } } });
+      try { resultado = await FERRAMENTAS_SERVIDOR[p.functionCall.name](chave, p.functionCall.args || {}); }
+      catch (e) { falhas.push(p.functionCall.name + ": " + String(e.message).slice(0, 200)); resultado = "Não deu para conferir agora. Diga isso com naturalidade, sem inventar."; }
+      respostas.push({ functionResponse: { ...(p.functionCall.id ? { id: p.functionCall.id } : {}), name: p.functionCall.name, response: { resultado } } });
     }
     // Se vieram outras ferramentas junto, o celular responde; a busca já vai respondida
     if (outras.length) { respostasPendentes = respostas; break; }
     novos.push({ role: "user", parts: respostas });
   }
-  return { novos, respostasPendentes, modelo: modeloUsado };
+  return { novos, respostasPendentes, modelo: modeloUsado, falhas };
 }
 
 // ---------- Modo econômico: texto vira voz ----------
