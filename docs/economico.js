@@ -155,22 +155,35 @@ window.MotorEconomico = (() => {
     return t.replace(/\*+|#+|`+|_{2,}/g, "").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/https?:\/\/\S+/g, "").replace(/\s+/g, " ").trim();
   }
 
+  // Divide em duas partes (a primeira frase e o resto) e gera as duas vozes juntas:
+  // o Mobi começa a falar assim que a primeira fica pronta.
+  function dividir(texto) {
+    const m = texto.match(/^(.{20,160}?[.!?])\s+(.+)$/s);
+    return m && texto.length > 90 ? [m[1], m[2]] : [texto];
+  }
+
   async function falar(texto, g) {
     texto = limparTexto(texto);
     if (!texto) return;
     mostrarLegenda(texto);
     estado("falando", "Mobi está falando");
     if (!dados.vozCelular && Date.now() > vozIAPausadaAte) {
-      try {
-        const r = await api({ acao: "falar", texto, voz: dados.voz });
-        if (g !== geracao) return;
-        await tocarAudio(r.audio, r.mime);
-        return;
-      } catch (erro) {
-        if (g !== geracao) return;
-        console.warn("Voz da IA indisponível, usando a do celular:", erro.message);
-        vozIAPausadaAte = Date.now() + (erro.status === 429 ? 30 : 5) * 60 * 1000;
+      const partes = dividir(texto);
+      const pedidos = partes.map((p) => api({ acao: "falar", texto: p, voz: dados.voz }));
+      pedidos.forEach((p) => p.catch(() => {}));
+      for (let i = 0; i < partes.length; i++) {
+        try {
+          const r = await pedidos[i];
+          if (g !== geracao) return;
+          await tocarAudio(r.audio, r.mime);
+        } catch (erro) {
+          if (g !== geracao) return;
+          console.warn("Voz da IA indisponível, usando a do celular:", erro.message);
+          vozIAPausadaAte = Date.now() + (erro.status === 429 ? 30 : 5) * 60 * 1000;
+          return falarCelular(partes.slice(i).join(" "), g);
+        }
       }
+      return;
     }
     await falarCelular(texto, g);
   }
