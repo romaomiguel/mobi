@@ -3,102 +3,198 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#FFFFFF">
-  <link rel="manifest" href="manifest.json">
-  <link rel="icon" href="icone.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="icone-192.png">
+  <meta name="theme-color" content="#FFF8F4">
+  <link rel="manifest" href="manifest.json?v=4">
+  <link rel="icon" href="icone.svg?v=4" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icone-192.png?v=4">
   <title>Mobi</title>
-  <link rel="stylesheet" href="estilo.css?v=3">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="estilo.css?v=4">
 </head>
 <body class="parado">
-  <header>
-    <div class="marca"><span class="ponto"></span>Mobi</div>
-    <button id="abrirAjustes" class="engrenagem" aria-label="Ajustes">
-      <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-    </button>
-  </header>
 
-  <main>
-    <h1 id="saudacao">Olá!</h1>
-
-    <button id="botao" class="mobi" aria-label="Conversar com o Mobi">
-      <span class="aura"></span>
-      <svg class="personagem" viewBox="0 0 300 300" aria-hidden="true">
-        <g class="balanco">
-          <!-- braço esquerdo -->
-          <path d="M64 178 C34 186 24 214 44 232" fill="none" stroke="#1A6B47" stroke-width="11" stroke-linecap="round"/>
-          <circle cx="47" cy="234" r="13" fill="#1A6B47"/>
-          <!-- braço direito (acena) -->
+  <!-- Mascote: um só desenho, reaproveitado nas telas -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <radialGradient id="pelo" cx="38%" cy="28%" r="80%">
+        <stop offset="0" stop-color="#A9DFCA"/><stop offset="0.6" stop-color="#68C3A2"/><stop offset="1" stop-color="#469E7F"/>
+      </radialGradient>
+      <radialGradient id="rosto" cx="45%" cy="38%" r="70%">
+        <stop offset="0" stop-color="#FFFFFF"/><stop offset="0.7" stop-color="#F2FBF7"/><stop offset="1" stop-color="#D3EEE3"/>
+      </radialGradient>
+      <filter id="fofo" x="-10%" y="-10%" width="120%" height="120%">
+        <feTurbulence type="fractalNoise" baseFrequency="1.3" numOctaves="2" seed="4" result="ruido"/>
+        <feDisplacementMap in="SourceGraphic" in2="ruido" scale="3.5" xChannelSelector="R" yChannelSelector="G"/>
+      </filter>
+      <symbol id="mascote" viewBox="0 0 240 264">
+        <ellipse cx="120" cy="252" rx="72" ry="8" fill="#000" fill-opacity="0.08"/>
+        <g filter="url(#fofo)">
+          <path class="tufo" d="M104 8 H136 C144 8 148 12 148 20 V24 C148 32 144 36 136 36 H124 L116 44 L117 36 H104 C96 36 92 32 92 24 V20 C92 12 96 8 104 8 Z" fill="#A9DFCA"/>
+          <ellipse cx="92" cy="236" rx="22" ry="14" fill="#469E7F"/>
+          <ellipse cx="148" cy="236" rx="22" ry="14" fill="#469E7F"/>
+          <ellipse cx="48" cy="164" rx="15" ry="30" fill="#68C3A2" transform="rotate(16 48 164)"/>
           <g class="braco-aceno">
-            <path d="M258 168 C282 160 294 138 294 116" fill="none" stroke="#1A6B47" stroke-width="11" stroke-linecap="round"/>
-            <circle cx="295" cy="106" r="14" fill="#1A6B47"/>
-            <g class="tracos" stroke="#1A6B47" stroke-width="7" stroke-linecap="round">
-              <line x1="276" y1="62" x2="280" y2="80"/>
-              <line x1="300" y1="60" x2="292" y2="78"/>
-              <line x1="316" y1="76" x2="304" y2="86"/>
-            </g>
+            <path d="M184 150 Q206 134 210 96" fill="none" stroke="#68C3A2" stroke-width="28" stroke-linecap="round"/>
+            <circle cx="210" cy="92" r="16" fill="#68C3A2"/>
           </g>
-          <!-- corpo: balão de fala -->
-          <path class="corpo" fill="#66D694" d="M98 62 C150 56 196 54 210 56 C246 62 262 90 266 130 L268 172 C270 210 244 236 206 240 C180 244 150 246 128 248 L84 280 L90 244 C64 236 50 212 48 182 L46 128 C44 88 66 66 98 62 Z"/>
-          <!-- rosto -->
-          <g class="olhos" fill="#1A6B47">
-            <ellipse cx="120" cy="140" rx="13" ry="18"/>
-            <ellipse cx="196" cy="136" rx="13" ry="18"/>
-          </g>
-          <path class="sorriso" d="M138 170 Q157 190 177 168" fill="none" stroke="#1A6B47" stroke-width="9" stroke-linecap="round"/>
-          <ellipse class="boca-aberta" cx="157" cy="176" rx="15" ry="14" fill="#1A6B47"/>
+          <ellipse class="braco-baixo" cx="192" cy="164" rx="15" ry="30" fill="#68C3A2" transform="rotate(-16 192 164)"/>
+          <path d="M120 32 C170 32 196 70 196 120 V184 C196 226 166 242 120 242 C74 242 44 226 44 184 V120 C44 70 70 32 120 32 Z" fill="url(#pelo)"/>
         </g>
-      </svg>
+        <g class="pontinhos" fill="#469E7F">
+          <circle cx="110" cy="22" r="2.6"/><circle cx="120" cy="22" r="2.6"/><circle cx="130" cy="22" r="2.6"/>
+        </g>
+        <ellipse cx="120" cy="108" rx="52" ry="44" fill="url(#rosto)"/>
+        <ellipse cx="88" cy="124" rx="10" ry="6" fill="#FF8FA0" fill-opacity="0.4"/>
+        <ellipse cx="152" cy="124" rx="10" ry="6" fill="#FF8FA0" fill-opacity="0.4"/>
+        <g class="olhos" fill="#1E3A30">
+          <circle cx="100" cy="106" r="6.5"/><circle cx="140" cy="106" r="6.5"/>
+          <circle cx="102" cy="103.5" r="2" fill="#fff"/><circle cx="142" cy="103.5" r="2" fill="#fff"/>
+        </g>
+        <path class="sorriso" d="M112 121 Q120 129 128 121" fill="none" stroke="#1E3A30" stroke-width="3.5" stroke-linecap="round"/>
+        <ellipse class="boca" cx="120" cy="124" rx="6.5" ry="6" fill="#1E3A30"/>
+      </symbol>
+    </defs>
+  </svg>
+
+  <!-- 1. Primeiro uso: quem vai usar? -->
+  <section id="telaInicio" class="tela" hidden>
+    <div class="halo"><svg class="mascote acenando"><use href="#mascote"/></svg></div>
+    <h1>Oi! Eu sou o Mobi.</h1>
+    <p class="suave">Quem vai conversar comigo neste celular?</p>
+    <button id="usoSozinho" class="opcao principal">
+      <span class="icone" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>
+      </span>
+      <span><strong>Eu mesmo vou usar</strong><small>A gente se conhece conversando</small></span>
+    </button>
+    <button id="usoFamilia" class="opcao">
+      <span class="icone" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="8" cy="8" r="3.5"/><circle cx="17" cy="9" r="2.8"/><path d="M2 20c1-3.5 3.5-5 6-5s5 1.5 6 5M14.5 15.2c.8-.4 1.6-.6 2.5-.6 2.2 0 4 1.3 5 4.4"/></svg>
+      </span>
+      <span><strong>Estou configurando para alguém</strong><small>Neto, filho ou cuidador</small></span>
+    </button>
+    <p class="rodape">Não é preciso cadastrar ninguém da família.<br>Depois disso, é só chamar “Mobi” e falar.</p>
+  </section>
+
+  <!-- 2. Tela principal: voz primeiro -->
+  <section id="telaPrincipal" class="tela" hidden>
+    <header>
+      <span id="data" class="data"></span>
+      <button id="abrirPainel" class="engrenagem" aria-label="Ajustes e painel da família">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
+    </header>
+
+    <h1 id="saudacao" class="saudacao">Olá!</h1>
+
+    <button id="botao" class="halo grande" aria-label="Conversar com o Mobi">
+      <svg class="mascote"><use href="#mascote"/></svg>
     </button>
 
     <p id="status" class="status" aria-live="polite"></p>
-
+    <p id="ouvido" class="ouvido" hidden></p>
     <div id="legenda" class="legenda" aria-live="polite" hidden></div>
     <div id="acao" class="acao" hidden></div>
-  </main>
+    <p id="proximo" class="proximo" hidden></p>
 
-  <footer>
-    <button id="encerrar" class="encerrar" hidden>Encerrar conversa</button>
-  </footer>
+    <footer>
+      <button id="encerrar" class="parar" hidden>Parar</button>
+    </footer>
+  </section>
 
-  <!-- Ajustes: para o filho/neto (facilitador) configurar -->
-  <dialog id="ajustes">
-    <form method="dialog" id="formAjustes">
-      <h2>Ajustes</h2>
+  <!-- Painel: ajustes e acompanhamento (para quem configura, ou o próprio idoso) -->
+  <dialog id="painel">
+    <form method="dialog">
+      <h2>Painel do Mobi</h2>
 
-      <label>Nome da pessoa <small>(opcional, o Mobi também pergunta)</small>
-        <input id="campoNome" type="text" autocomplete="off" placeholder="Ex.: Dona Maria">
-      </label>
+      <section class="bloco" id="blocoHoje">
+        <h3>Hoje</h3>
+        <ul id="resumoHoje" class="lista"></ul>
+      </section>
 
-      <label class="linha">
-        <input id="campoChamado" type="checkbox">
-        <span>Chamar dizendo “Mobi” <small>(com o app aberto e a tela ligada)</small></span>
-      </label>
+      <section class="bloco">
+        <h3>A pessoa</h3>
+        <label>Nome ou como gosta de ser chamada <small>(opcional, o Mobi também pergunta)</small>
+          <input id="campoNome" type="text" autocomplete="off" placeholder="Ex.: Dona Maria">
+        </label>
+      </section>
 
-      <label>Voz do Mobi
-        <select id="campoVoz"></select>
-      </label>
+      <section class="bloco">
+        <h3>Lembretes</h3>
+        <ul id="listaLembretes" class="lista"></ul>
+        <div class="novo-lembrete">
+          <input id="novoTexto" placeholder="Ex.: Remédio da pressão">
+          <input id="novaHora" type="time" value="09:00">
+          <label class="linha"><input id="novoTodoDia" type="checkbox" checked> Todo dia</label>
+          <label class="linha"><input id="novoRemedio" type="checkbox"> É remédio</label>
+          <button type="button" id="addLembrete" class="secundario">+ Adicionar lembrete</button>
+        </div>
+      </section>
 
-      <fieldset>
-        <legend>Família</legend>
+      <section class="bloco">
+        <h3>Contatos</h3>
+        <p class="ajuda">Para o Mobi ligar ou mandar mensagem. A pessoa também pode ditar contatos falando.</p>
         <div id="listaContatos"></div>
         <button type="button" id="addContato" class="secundario">+ Adicionar pessoa</button>
-      </fieldset>
+      </section>
 
-      <fieldset>
-        <legend>O que o Mobi lembra</legend>
-        <ul id="listaMemoria" class="memoria"></ul>
+      <section class="bloco">
+        <h3>Aniversários</h3>
+        <ul id="listaAniversarios" class="lista"></ul>
+        <div class="novo-aniversario">
+          <input id="aniNome" placeholder="Nome">
+          <input id="aniData" type="date">
+          <button type="button" id="addAniversario" class="secundario">+ Adicionar</button>
+        </div>
+      </section>
+
+      <section class="bloco">
+        <h3>Quem acompanha <small>(opcional)</small></h3>
+        <p class="ajuda">Se preencher, o Mobi mostra um botão para avisar você quando um remédio fica sem confirmação.</p>
+        <input id="cuidaNome" placeholder="Seu nome">
+        <input id="cuidaTel" placeholder="Seu WhatsApp com DDD" inputmode="tel">
+      </section>
+
+      <section class="bloco">
+        <h3>Conversa</h3>
+        <label class="linha"><input id="campoChamado" type="checkbox"> Chamar dizendo “Mobi” <small>(app aberto, tela ligada)</small></label>
+        <label>Jeito de conversar
+          <select id="campoModo">
+            <option value="economico">Econômico: gasta bem menos cota</option>
+            <option value="aovivo">Ao vivo: mais natural, gasta mais cota</option>
+          </select>
+        </label>
+        <label>Voz do Mobi
+          <select id="campoVoz"></select>
+        </label>
+        <label class="linha"><input id="campoVozCelular" type="checkbox"> Usar a voz do próprio celular <small>(grátis e sem limite, menos natural)</small></label>
+      </section>
+
+      <section class="bloco">
+        <h3>Lista de compras</h3>
+        <ul id="listaCompras" class="lista"></ul>
+        <button type="button" id="limparCompras" class="secundario">Limpar lista</button>
+      </section>
+
+      <section class="bloco">
+        <h3>O que o Mobi lembra</h3>
+        <ul id="listaMemoria" class="lista"></ul>
         <button type="button" id="apagarMemoria" class="perigo">Apagar memória</button>
-      </fieldset>
+      </section>
 
       <div class="botoes">
         <button value="cancelar" class="secundario">Cancelar</button>
-        <button value="salvar" id="salvarAjustes" class="primario">Salvar</button>
+        <button value="salvar" class="primario">Salvar</button>
       </div>
     </form>
   </dialog>
 
-  <script src="config.js?v=3"></script>
-  <script src="app.js?v=3"></script>
+  <script src="config.js?v=4"></script>
+  <script src="app.js?v=4"></script>
+  <script src="economico.js?v=4"></script>
+  <script src="aovivo.js?v=4"></script>
+  <script src="inicio.js?v=4"></script>
 </body>
 </html>
