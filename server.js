@@ -11,18 +11,33 @@ import { atender } from "./supabase/functions/mobi-sessao/config.js";
 // Voz do Edge (Microsoft), só para teste no PC: grátis e sem cota, mas não é um serviço oficial.
 // Ligue com VOZ_EDGE no .env (ex.: pt-BR-FranciscaNeural). Se falhar, usa a voz do Gemini.
 const VOZ_EDGE = process.env.VOZ_EDGE?.trim();
-async function falarEdge(texto) {
+const VOZES_EDGE = [
+  { id: "edge:pt-BR-ThalitaMultilingualNeural", nome: "Thalita: natural" },
+  { id: "edge:pt-BR-FranciscaNeural", nome: "Francisca: clara" },
+  { id: "edge:pt-BR-AntonioNeural", nome: "Antonio: voz masculina" },
+];
+// O "!" faz a voz da Microsoft travar e enfatizar demais; emoji e reticências também atrapalham
+function limparParaEdge(texto) {
+  return String(texto).slice(0, 1200)
+    .replace(/\.{2,}|…/g, ",")
+    .replace(/\s*\p{Extended_Pictographic}+\s*/gu, ". ")
+    .replace(/[<>&]/g, " ")
+    .replace(/\?!+/g, "?").replace(/[!¡]+/g, ".")
+    .replace(/\s*([.,?])(\s*[.,])+/g, "$1")
+    .replace(/\s+/g, " ").trim();
+}
+async function falarEdge(texto, voz = VOZ_EDGE) {
   const { MsEdgeTTS, OUTPUT_FORMAT } = await import("msedge-tts");
   const tts = new MsEdgeTTS();
-  await tts.setMetadata(VOZ_EDGE, OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3);
-  const seguro = String(texto).slice(0, 1200).replace(/[<>&]/g, " ");
+  await tts.setMetadata(voz, OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3);
+  const seguro = limparParaEdge(texto);
   const { audioStream } = tts.toStream(seguro, { rate: process.env.VOZ_EDGE_VELOCIDADE || "+0%", pitch: process.env.VOZ_EDGE_TOM || "+0Hz" });
   const partes = [];
   for await (const c of audioStream) partes.push(c);
   tts.close?.();
   const audio = Buffer.concat(partes);
   if (!audio.length) throw new Error("Edge não devolveu áudio");
-  return { audio: audio.toString("base64"), mime: "audio/mpeg", modelo: `edge:${VOZ_EDGE}` };
+  return { audio: audio.toString("base64"), mime: "audio/mpeg", modelo: `edge:${voz}` };
 }
 
 const app = express();
@@ -44,8 +59,10 @@ app.post("/api/registro", (req, res) => {
 app.post("/api/sessao", async (req, res) => {
   try {
     if (String(req.body?.acao || "").startsWith("push-")) return res.json({ chave: null }); // avisos com app fechado: só no Supabase
-    if (VOZ_EDGE && req.body?.acao === "falar" && String(req.body.texto || "").trim()) {
-      try { return res.json(await falarEdge(req.body.texto)); }
+    if (req.body?.acao === "vozes") return res.json({ vozes: VOZ_EDGE ? VOZES_EDGE : [] });
+    const vozEdge = VOZES_EDGE.find((v) => v.id === req.body?.voz)?.id.slice(5);
+    if (VOZ_EDGE && vozEdge && req.body?.acao === "falar" && String(req.body.texto || "").trim()) {
+      try { return res.json(await falarEdge(req.body.texto, vozEdge)); }
       catch (e) { console.error("Voz do Edge falhou, usando a do Gemini:", e?.message || e); }
     }
     res.json(await atender(req.body, {

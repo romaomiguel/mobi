@@ -266,6 +266,20 @@ async function tocarAudio(base64, mime) {
   });
 }
 
+// Painel: tocar uma amostra da voz escolhida (fora de conversa)
+export async function ouvirVoz(texto) {
+  if (ativo) return false;
+  try {
+    const r = await api({ acao: "falar", texto, voz: dados.voz }, { tempo: 20000, tentativas: 1 });
+    pararVoz();
+    await tocarAudio(r.audio, r.mime);
+    return true;
+  } catch (e) {
+    console.warn(e);
+    return false;
+  }
+}
+
 let vozDoCelular = null;
 function escolherVoz() {
   if (vozDoCelular) return vozDoCelular;

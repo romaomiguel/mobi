@@ -1,6 +1,6 @@
 // Painel do Mobi: para a família (ou a própria pessoa) acompanhar e ajustar.
 // Tudo é salvo na hora: não existe "Cancelar" para perder o que foi digitado.
-import { useState } from "preact/hooks";
+import { useState, useEffect } from "preact/hooks";
 import { dados, revisao, salvarDados, PADRAO } from "../dados.js";
 import { diaISO, horaFalada, doisDigitos, DIA_MS, horaRelogio } from "../datas.js";
 import { criarLembrete, lembretesDoDia, situacao, horaValida } from "../lembretes.js";
@@ -10,21 +10,14 @@ import { pedirMicrofone } from "../permissoes.js";
 import { push, ativarPush, desativarPush } from "../push.js";
 import { carregando, bateriaConhecida } from "../telaLigada.js";
 import { avisar, painelAberto } from "../tela.js";
+import { VOZES_GEMINI, vozesExtras, carregarVozes } from "../vozes.js";
+import { ouvirVoz } from "../motores/economico.js";
 import {
   IconeFechar, IconeLixeira, IconeMais, IconeHoje, IconeSino, IconeFamilia, IconeConversa, IconeRemedio,
   IconeBolo, IconeCarrinho, IconeMemoria, IconeCheck, IconeMensagem, IconeCoracao,
 } from "./icones.jsx";
 
-export const VOZES = {
-  Achird: "Achird: amigável",
-  Puck: "Puck: animado",
-  Umbriel: "Umbriel: tranquilo",
-  Sadachbia: "Sadachbia: alegre",
-  Algieba: "Algieba: suave",
-  Zubenelgenubi: "Zubenelgenubi: descontraído",
-  Charon: "Charon: calmo, mais grave",
-  Kore: "Kore: voz feminina",
-};
+export { VOZES_GEMINI as VOZES } from "../vozes.js";
 
 const ABAS = [
   { id: "hoje", nome: "Hoje", Icone: IconeHoje },
@@ -342,6 +335,14 @@ function AbaPessoas() {
 function AbaConversa() {
   const p = push.value;
   const set = (campo) => (v) => salvar(() => { dados[campo] = v; });
+  const [ouvindo, setOuvindo] = useState(false);
+  useEffect(() => { carregarVozes(); }, []);
+  const testarVoz = async () => {
+    setOuvindo(true);
+    const ok = await ouvirVoz(`Oi${dados.nome ? ", " + dados.nome : ""}! Eu sou o Mobi. É assim que eu vou falar com você.`);
+    setOuvindo(false);
+    if (!ok) avisar("Não consegui tocar essa voz agora.");
+  };
   const mudarChamado = async (v) => {
     if (v && !dados.micLiberado && !(await pedirMicrofone())) return avisar("O microfone está bloqueado neste navegador.");
     salvar(() => { dados.chamarPorVoz = v; });
@@ -359,9 +360,19 @@ function AbaConversa() {
       <Bloco titulo="Voz do Mobi" Icone={IconeMensagem}>
         <label class="campo">Voz
           <select value={dados.voz} onChange={(e) => set("voz")(e.currentTarget.value)}>
-            {Object.entries(VOZES).map(([v, n]) => <option key={v} value={v}>{n}</option>)}
+            {vozesExtras.value.length > 0 && (
+              <optgroup label="Microsoft (só no teste pelo PC)">
+                {vozesExtras.value.map((v) => <option key={v.id} value={v.id}>{v.nome}</option>)}
+              </optgroup>
+            )}
+            <optgroup label="Google">
+              {Object.entries(VOZES_GEMINI).map(([v, n]) => <option key={v} value={v}>{n}</option>)}
+            </optgroup>
           </select>
         </label>
+        <button type="button" class="botao botao-secundario" disabled={ouvindo} onClick={testarVoz}>
+          {ouvindo ? "Tocando…" : "Ouvir esta voz"}
+        </button>
         <Interruptor rotulo="Usar a voz do próprio celular" ajuda="Grátis e sem limite, mas menos natural. Só no jeito econômico."
           ligado={dados.vozCelular} aoMudar={set("vozCelular")} />
       </Bloco>
