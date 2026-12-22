@@ -5,7 +5,7 @@ import { telefone } from "./util.js";
 import { avaliarAgenda, vencerTimers, semResposta, confirmar, adiar } from "./lembretes.js";
 import { executarFerramenta } from "./ferramentas.js";
 import { blocoMemoria } from "./memoria.js";
-import { mensagemDeErro, relatarErro } from "./api.js";
+import { mensagemDeErro, relatarErro, aquecer } from "./api.js";
 import { garantirSom, tocarSinal } from "./som.js";
 import { MotorEconomico } from "./motores/economico.js";
 import { MotorAoVivo } from "./motores/aovivo.js";
@@ -34,6 +34,7 @@ function aberturaPadrao() {
 
 // origem: "toque" | "chamado" | "inicio" (a pessoa puxou) ou "lembrete" | "timer" (o Mobi puxou)
 export async function comecar({ abertura, fala, origem = "toque" } = {}) {
+  aquecer();
   const daPessoa = DA_PESSOA.has(origem);
   if (ctx.motor) {
     if (abertura || fala) ctx.motor.nota([abertura, fala].filter(Boolean).join("\n"), { daPessoa });

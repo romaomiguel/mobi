@@ -50,3 +50,12 @@ export function relatarErro(erro) {
   const texto = `${erro?.name || "Erro"} ${erro?.status ?? ""}: ${erro?.message || erro} ${erro?.detalhe || ""}\n${(erro?.stack || "").split("\n").slice(0, 4).join("\n")}`;
   fetch("/api/registro", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ texto, seguro: window.isSecureContext, agente: navigator.userAgent }) }).catch(() => {});
 }
+
+// A função do Supabase "dorme" quando fica parada e demora alguns segundos para acordar.
+// Acordamos ela antes de precisar (ao abrir o app e ao começar a conversa), com um pedido leve.
+let ultimoAquecimento = 0;
+export function aquecer() {
+  if (Date.now() - ultimoAquecimento < 4 * 60 * 1000) return;
+  ultimoAquecimento = Date.now();
+  api({ acao: "vozes" }, { tempo: 8000, tentativas: 1 }).catch(() => {});
+}

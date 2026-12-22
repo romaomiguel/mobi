@@ -95,6 +95,7 @@ async function turno(entrada) {
       const novos = Array.isArray(r.novos) ? r.novos : [];
       historico.push(...novos);
       for (const c of novos) if (c.role === "model") { const t = textoDe(c); if (t) fala += (fala ? " " : "") + t; }
+      fala = fala.replace(/\[sil[eê]ncio\]/gi, "").trim(); // risada ou barulho: o Mobi fica quieto e segue ouvindo
 
       const ultimo = novos[novos.length - 1];
       if (!ultimo || ultimo.role !== "model") break;
@@ -183,12 +184,14 @@ function ouvir() {
 function vigiar() {
   if (!ativo || ocupado || encerrarDepois) return;
   const o_que = vigia.tick();
-  if (o_que === "perguntar") {
-    turno("(A pessoa ficou em silêncio por um tempo. Pergunte de leve, em poucas palavras, se ela ainda está aí.)");
-  } else if (o_que === "despedir") {
-    encerrarDepois = true;
-    turno("(A pessoa não respondeu. Despeça-se com carinho em uma frase curta, dizendo que é só chamar Mobi, e use encerrar_conversa.)");
-  }
+  if (o_que !== "despedir") return;
+  // despedida curta e fixa: sem perguntar nada, sem gastar um pedido à IA
+  encerrarDepois = true;
+  ocupado = true;
+  if (mic) mic.ouvinte = null;
+  const g = geracao;
+  falar(`Tá bom${dados.nome ? ", " + dados.nome : ""}, fico por aqui. Quando quiser, é só chamar “Mobi”.`, g)
+    .then(() => { if (g === geracao && ativo) cb.encerrar(); });
 }
 
 // ---------- Falar ----------
@@ -196,24 +199,38 @@ function limparTexto(t) {
   return t.replace(/\*+|#+|`+|_{2,}/g, "").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/https?:\/\/\S+/g, "").replace(/\s+/g, " ").trim();
 }
 
+// Primeira frase separada do resto: a voz começa assim que ela fica pronta.
+// Só para as vozes da Microsoft, que não têm a cota pequena da voz do Gemini.
+function dividir(texto) {
+  const m = texto.match(/^(.{15,160}?[.!?])\s+(.+)$/s);
+  return m && texto.length > 70 ? [m[1], m[2]] : [texto];
+}
+
 async function falar(texto, g, { soCelular = false } = {}) {
   texto = limparTexto(texto);
   if (!texto) return;
   const fg = ++falaGeracao;
   const vivo = () => g === geracao && fg === falaGeracao;
-  mostrarLegenda(texto);
-  estado("falando", "Mobi está falando");
+  // o texto só aparece quando a voz começa: escrito e falado chegam juntos
+  let mostrou = false;
+  const comecou = () => {
+    if (mostrou) return;
+    mostrou = true;
+    mostrarLegenda(texto);
+    estado("falando", "Mobi está falando");
+  };
   vigia.mobiFalando(true);
   falandoAgora = true;
   try {
     if (!soCelular && !dados.vozCelular && Date.now() > vozIAPausadaAte) {
-      const partes = [texto]; // um pedido por resposta: a cota da voz natural é pequena
+      const partes = String(dados.voz).startsWith("ms:") ? dividir(texto) : [texto];
       const pedidos = partes.map((p) => api({ acao: "falar", texto: p, voz: dados.voz }, { tempo: 20000, tentativas: 1 }));
       pedidos.forEach((p) => p.catch(() => {}));
       for (let i = 0; i < partes.length; i++) {
         try {
           const r = await pedidos[i];
           if (!vivo()) return;
+          comecou();
           await tocarAudio(r.audio, r.mime);
           if (!vivo()) return;
         } catch (erro) {
@@ -221,12 +238,14 @@ async function falar(texto, g, { soCelular = false } = {}) {
           console.warn("Voz da IA indisponível, usando a do celular:", erro.message);
           relatarErro(Object.assign(new Error("Voz natural indisponível, usando a do celular"), { status: erro.status, detalhe: erro.detalhe }));
           vozIAPausadaAte = Date.now() + (erro.status === 429 ? 30 : 5) * 60 * 1000;
+          comecou();
           await falarCelular(partes.slice(i).join(" "), vivo);
           return;
         }
       }
       return;
     }
+    comecou();
     await falarCelular(texto, vivo);
   } finally {
     falandoAgora = false;

@@ -11,6 +11,7 @@ import { iniciarTelaLigada } from "./telaLigada.js";
 import { garantirSom } from "./som.js";
 import { estado, telaAtual } from "./tela.js";
 import { App } from "./ui/App.jsx";
+import { aquecer } from "./api.js";
 
 telaAtual.value = dados.configurado ? "principal" : "inicio";
 estado("parado", textoParado());
@@ -33,3 +34,7 @@ iniciarAgenda();
 iniciarTelaLigada();
 pedirArmazenamentoPersistente();
 registrarServiceWorker().then(() => iniciarPush());
+
+// acorda a função do Supabase antes da primeira conversa
+aquecer();
+document.addEventListener("visibilitychange", () => { if (!document.hidden) aquecer(); });

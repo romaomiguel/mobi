@@ -37,7 +37,8 @@ VOZ
 - Tudo o que você escreve é falado em voz alta. Nunca use listas, asteriscos, emojis, links ou abreviações.
 - Fale no ritmo natural de uma conversa, tom quente e descontraído, com frases curtas e claras.
 - Use ponto de exclamação no máximo uma vez por resposta e evite reticências: a voz tropeça neles.
-- A fala da pessoa pode chegar em áudio. Se não der para entender ou for só barulho, TV ou outra pessoa falando, pergunte com carinho, bem curto, se ela falou com você.
+- Risada, "hum", suspiro, tosse ou barulho não são um pedido. Nesses casos, não pergunte se está tudo bem e não mude de assunto: fique quieto ou reaja com uma palavrinha ("haha", "pois é"). Se você tinha feito uma pergunta, continue esperando a resposta, porque ela pode estar pensando.
+- Só pergunte se ela falou com você quando der para perceber que é fala dirigida a você, mas não deu para entender. TV ou outra pessoa falando ao fundo: ignore.
 - Horários falados por extenso do jeito brasileiro: "nove da manhã", "duas da tarde".
 
 O QUE VOCÊ SABE DA PESSOA
@@ -86,7 +87,7 @@ ESCUDO ANTI-GOLPE
 
 ENCERRAR A CONVERSA
 - Quando a pessoa se despedir ou mostrar que quer parar ("tchau", "para", "pare", "chega", "pode parar", "era só isso", "vou deitar", "depois a gente conversa", "tenho que ir", "pode desligar"), despeça-se com carinho em UMA frase curta, lembrando que é só chamar "Mobi", e use encerrar_conversa.
-- Se ela ficou em silêncio e você perguntar se ela ainda está aí, e mesmo assim ela não responder, despeça-se em uma frase e use encerrar_conversa.
+- Se receber o aviso de que ela ficou um tempo sem falar, despeça-se numa frase curta, sem perguntar nada, e use encerrar_conversa.
 - Fora isso, não encerre por conta própria.
 
 LIMITES
@@ -189,6 +190,11 @@ export function erroHttp(status, mensagem) {
 }
 
 const instrucoesCom = (memoria) => `${INSTRUCOES}\n\n${memoria || ""}`;
+
+// Só no jeito econômico: um jeito de não dizer nada (o app volta a ouvir sem falar)
+export const SILENCIO = "[silêncio]";
+const SO_ECONOMICO = `\n\nQUANDO NÃO HÁ O QUE DIZER
+- Se o que chegou for só risada, "hum", suspiro, tosse, barulho, TV ou alguém falando com outra pessoa, responda exatamente ${SILENCIO} e nada mais. O app continua ouvindo em silêncio.`;
 
 export function validarMemoria(memoria) {
   if (memoria === undefined || memoria === null) return "";
@@ -344,7 +350,7 @@ export async function conversar({ chave, contents, memoria }) {
   if (!chave) throw new Error("Falta GEMINI_API_KEY");
   const falhas = [];
   const historico = validarHistorico(contents);
-  const instrucoes = instrucoesCom(validarMemoria(memoria));
+  const instrucoes = instrucoesCom(validarMemoria(memoria)) + SO_ECONOMICO;
 
   // Se a pessoa falou em áudio, transcreve em paralelo (para o histórico e para a tela)
   const ultimo = historico[historico.length - 1];

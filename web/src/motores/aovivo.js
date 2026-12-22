@@ -33,10 +33,8 @@ let falaDaPessoa = "";
 function vigiar() {
   if (!ws || encerrarAoTerminar || fontes.length) return;
   const o_que = vigia.tick();
-  if (o_que === "perguntar") {
-    pedirAoMobi("(A pessoa ficou em silêncio por um tempo. Pergunte de leve, em poucas palavras, se ela ainda está aí.)");
-  } else if (o_que === "despedir") {
-    pedirAoMobi("(A pessoa não respondeu. Despeça-se com carinho em uma frase curta, dizendo que é só chamar Mobi, e use encerrar_conversa.)");
+  if (o_que === "despedir") {
+    pedirAoMobi("(A pessoa ficou um tempo sem falar. Não pergunte nada: despeça-se numa frase curta e leve, dizendo que é só chamar Mobi, e use encerrar_conversa.)");
     pedirEncerrar();
   }
 }

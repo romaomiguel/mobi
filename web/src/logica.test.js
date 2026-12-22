@@ -136,25 +136,30 @@ describe("timers", () => {
 });
 
 describe("vigia de silêncio", () => {
-  it("pergunta, espera e se despede (o bug antigo voltava sempre para o começo)", () => {
+  it("sem resposta, só se despede depois do tempo de espera (sem cobrar 'ainda está aí?')", () => {
     let t = 0;
-    const v = criarVigia({ perguntaMs: 60000, encerraMs: 40000 });
+    const v = criarVigia({ esperaMs: 45000 });
     v.reiniciar(t);
-    expect(v.tick((t += 59000))).toBe(null);
-    expect(v.tick((t += 2000))).toBe("perguntar");
-    // o Mobi fala a pergunta; terminar de falar NÃO é atividade da pessoa
+    expect(v.tick((t += 44000))).toBe(null);
+    expect(v.tick((t += 2000))).toBe("despedir");
+    expect(v.fase).toBe(2);
+    expect(v.tick((t += 60000))).toBe(null); // despede uma vez só
+  });
+  it("o tempo só conta com o Mobi calado (ele falando não gasta a espera)", () => {
+    let t = 0;
+    const v = criarVigia({ esperaMs: 45000 });
+    v.reiniciar(t);
     v.mobiFalando(true, t);
-    expect(v.tick((t += 50000))).toBe(null);
+    expect(v.tick((t += 90000))).toBe(null);
     v.mobiFalando(false, t);
     expect(v.tick((t += 30000))).toBe(null);
-    expect(v.tick((t += 11000))).toBe("despedir");
-    expect(v.fase).toBe(2);
+    expect(v.tick((t += 16000))).toBe("despedir");
   });
-  it("se a pessoa fala, volta ao normal", () => {
+  it("se a pessoa fala (ou ri), volta ao normal e a espera recomeça", () => {
     let t = 0;
-    const v = criarVigia({ perguntaMs: 1000, encerraMs: 1000 });
+    const v = criarVigia({ esperaMs: 1000 });
     v.reiniciar(t);
-    expect(v.tick((t += 1500))).toBe("perguntar");
+    expect(v.tick((t += 1500))).toBe("despedir");
     v.pessoa(t);
     expect(v.fase).toBe(0);
     expect(v.tick((t += 500))).toBe(null);
