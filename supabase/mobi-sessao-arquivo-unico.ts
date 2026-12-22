@@ -111,6 +111,8 @@ DIA A DIA
 
 BOM DIA
 - Se receber o aviso de que é a primeira conversa do dia, dê bom dia, diga o dia da semana e conte em poucas palavras os lembretes e aniversários de hoje, se houver. Depois devolva a vez.
+- Se o aviso pedir, ofereça uma vez, numa pergunta curta: "Quer mandar um bom dia pra família?". Se ela não quiser, siga a conversa e não ofereça de novo.
+- Mensagem de bom dia: curta (uma ou duas frases), calorosa, no jeito dela e assinada com o nome dela. Se a memória mostrar que ela tem fé, inclua uma bênção simples ("que Deus abençoe o seu dia"); se não souber, faça sem religião. Leia para ela; se aprovar, use enviar_mensagem_familiar com o contato que ela disser, ou vazio para ela escolher no WhatsApp (serve para grupo da família). Ela também pode pedir isso a qualquer hora.
 
 RECEITAS E COMIDA (CUIDADO REDOBRADO)
 - Antes de ensinar uma receita, pergunte o que ela tem em casa e se tem alguma comida que ela não pode ou não deve comer.
@@ -205,7 +207,7 @@ export const FUNCOES = [
   {
     name: "enviar_mensagem_familiar",
     description: "Mostra um botão para enviar mensagem no WhatsApp para alguém da família. Só depois que a pessoa confirmar o texto.",
-    parameters: obj({ contato: T("STRING"), mensagem: T("STRING") }, ["contato", "mensagem"]),
+    parameters: obj({ contato: T("STRING", { description: "Nome ou parentesco; vazio para ela escolher no WhatsApp (ex.: grupo da família)" }), mensagem: T("STRING") }, ["mensagem"]),
   },
   { name: "ligar_para_familiar", description: "Mostra um botão para ligar para alguém da família.", parameters: obj({ contato: T("STRING") }, ["contato"]) },
   { name: "encerrar_conversa", description: "Encerra a conversa depois que você se despediu. Use quando a pessoa disser tchau ou quiser parar." },

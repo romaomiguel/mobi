@@ -25,7 +25,9 @@ function aberturaPadrao() {
   const ultima = dados.ultimaConversa ? diaISO(new Date(dados.ultimaConversa)) : null;
   if (!dados.nome && !ultima) return "(A pessoa abriu o app pela primeira vez. Diga oi de um jeito leve, diga que você é o Mobi e pergunte o nome dela. Só isso.)";
   if (ultima !== diaISO() && new Date().getHours() < 12) {
-    return "(É a primeira conversa do dia. Dê bom dia, diga o dia da semana e conte em poucas palavras os lembretes e aniversários de hoje, se houver. Depois devolva a vez.)";
+    return "(É a primeira conversa do dia. Dê bom dia, diga o dia da semana e conte em poucas palavras os lembretes e aniversários de hoje, se houver."
+      + (dados.bomDiaFamilia !== false ? " No fim, ofereça mandar um bom dia pra família." : "")
+      + " Depois devolva a vez.)";
   }
   return "(A pessoa te chamou. Diga só um oi curtinho e natural, como um neto chegando, e deixe ela falar. Não sugira assunto.)";
 }

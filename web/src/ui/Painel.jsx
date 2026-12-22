@@ -378,6 +378,9 @@ function AbaConversa() {
       </Bloco>
 
       <Bloco titulo="Chamar e avisar" Icone={IconeSino}>
+        <Interruptor rotulo="Oferecer bom dia para a família"
+          ajuda="Na primeira conversa da manhã, o Mobi pergunta se quer mandar uma mensagem de bom dia no WhatsApp."
+          ligado={dados.bomDiaFamilia !== false} aoMudar={set("bomDiaFamilia")} />
         <Interruptor rotulo="Chamar dizendo “Mobi”"
           ajuda={chamadoDisponivel() ? "Funciona com o app aberto e a tela ligada. Em alguns celulares faz um bipe de vez em quando." : "Este navegador não reconhece voz. Use o Chrome. Tocar no Mobi sempre funciona."}
           ligado={dados.chamarPorVoz !== false && chamadoDisponivel()} desativado={!chamadoDisponivel()} aoMudar={mudarChamado} />

@@ -147,13 +147,20 @@ export function executarFerramenta({ name, args = {} }) {
 
     case "enviar_mensagem_familiar":
     case "ligar_para_familiar": {
+      const mensagem = limitar(args.mensagem, 1000);
+      // sem contato (ou "a família", "o grupo"): o WhatsApp abre para ela escolher, inclusive um grupo
+      if (name === "enviar_mensagem_familiar" && (!normalizar(args.contato) || /^(a |o |pra |para )?(familia|grupo|todos|pessoal)/.test(normalizar(args.contato)))) {
+        if (!mensagem) return { error: "Falta a mensagem." };
+        mostrarAcao({ tipo: "link", estilo: "zap", href: linkZap("", mensagem), texto: "Escolher para quem mandar" });
+        return { result: "Apareceu um botão verde grande na tela. Ao tocar, o WhatsApp abre para ela escolher a pessoa ou o grupo da família." };
+      }
       const c = acharContato(args.contato);
       if (!c) {
         const nomes = dados.contatos.map((x) => x.nome).join(", ") || "nenhum";
         return { error: `Não encontrei "${args.contato}". Contatos salvos: ${nomes}. Se quiser, peça o número e use salvar_contato.` };
       }
       if (name === "enviar_mensagem_familiar") {
-        mostrarAcao({ tipo: "link", estilo: "zap", href: linkZap(c.telefone, limitar(args.mensagem, 1000)), texto: `Enviar para ${c.nome}` });
+        mostrarAcao({ tipo: "link", estilo: "zap", href: linkZap(c.telefone, mensagem), texto: `Enviar para ${c.nome}` });
         return { result: `Apareceu um botão verde grande na tela para enviar para ${c.nome}. Peça para tocar nele.` };
       }
       mostrarAcao({ tipo: "link", estilo: "ligar", href: `tel:+${telefone(c.telefone)}`, texto: `Ligar para ${c.nome}` });

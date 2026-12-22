@@ -25,6 +25,7 @@ export const PADRAO = {
   aniversarios: [],
   compras: [],
   cuidador: { nome: "", telefone: "" },
+  bomDiaFamilia: true,        // de manhã o Mobi oferece mandar um bom dia para a família
   configurado: false,
   modoUso: "",                // "sozinho" | "familia"
   ultimaConversa: null,       // última conversa puxada pela pessoa (toque ou "Mobi")
