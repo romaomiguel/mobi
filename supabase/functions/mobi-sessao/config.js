@@ -393,9 +393,63 @@ export async function conversar({ chave, contents, memoria }) {
 }
 
 // ---------- Modo econômico: texto vira voz ----------
-export async function falar({ chave, texto, voz }) {
+// ---------- Vozes da Microsoft (Azure) ----------
+// Mais naturais em português e com cota grátis bem maior que a voz do Gemini.
+// Segredos: AZURE_FALA_CHAVE e AZURE_FALA_REGIAO (ex.: brazilsouth). Sem eles, só as vozes do Gemini.
+export const VOZES_MICROSOFT = [
+  { id: "ms:pt-BR-ThalitaMultilingualNeural", nome: "Thalita: natural" },
+  { id: "ms:pt-BR-FranciscaNeural", nome: "Francisca: clara" },
+  { id: "ms:pt-BR-AntonioNeural", nome: "Antonio: voz masculina" },
+];
+// "ms:pt-BR-..." (ou o antigo "edge:pt-BR-...") -> nome da voz; null se não for uma voz da lista
+export function vozMicrosoft(voz) {
+  const id = String(voz || "").replace(/^edge:/, "ms:");
+  return VOZES_MICROSOFT.find((v) => v.id === id)?.id.slice(3) || null;
+}
+// O "!" faz a voz da Microsoft travar e enfatizar demais; emoji e reticências também atrapalham
+export function limparParaMicrosoft(texto) {
+  return String(texto).slice(0, LIMITES.textoVoz)
+    .replace(/\.{2,}|…/g, ",")
+    .replace(/\s*\p{Extended_Pictographic}+\s*/gu, ". ")
+    .replace(/[<>&]/g, " ")
+    .replace(/\?!+/g, "?").replace(/[!¡]+/g, ".")
+    .replace(/\s*([.,?])(\s*[.,])+/g, "$1")
+    .replace(/\s+/g, " ").trim();
+}
+function paraBase64(buffer) {
+  const bytes = new Uint8Array(buffer);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+export async function falarAzure({ chave, regiao, texto, voz, velocidade }) {
+  const ritmo = /^[+-]?\d{1,2}%$/.test(velocidade || "") ? velocidade : "+0%";
+  const ssml = `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="pt-BR"><voice name="${voz}"><prosody rate="${ritmo}">${limparParaMicrosoft(texto)}</prosody></voice></speak>`;
+  const r = await fetch(`https://${encodeURIComponent(regiao)}.tts.speech.microsoft.com/cognitiveservices/v1`, {
+    method: "POST",
+    headers: {
+      "Ocp-Apim-Subscription-Key": chave,
+      "Content-Type": "application/ssml+xml",
+      "X-Microsoft-OutputFormat": "audio-24khz-48kbitrate-mono-mp3",
+      "User-Agent": "mobi",
+    },
+    body: ssml,
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!r.ok) throw new Error(`Azure ${r.status}: ${(await r.text().catch(() => "")).slice(0, 150)}`);
+  const audio = await r.arrayBuffer();
+  if (!audio.byteLength) throw new Error("Azure não devolveu áudio");
+  return { audio: paraBase64(audio), mime: "audio/mpeg", modelo: `azure:${voz}` };
+}
+
+export async function falar({ chave, texto, voz, azure }) {
   if (!chave) throw new Error("Falta GEMINI_API_KEY");
   if (typeof texto !== "string" || !texto.trim()) throw erroHttp(400, "texto vazio");
+  const ms = vozMicrosoft(voz);
+  if (ms && azure?.chave && azure?.regiao) {
+    try { return await falarAzure({ ...azure, texto, voz: ms }); }
+    catch (e) { console.error("Voz da Microsoft falhou, usando a do Gemini:", e?.message || e); }
+  }
   const vozFinal = VOZES.includes(voz) ? voz : "Achird";
   const falhas = [];
   const pedido = (t) => gerar(chave, MODELOS_VOZ, {
@@ -414,10 +468,11 @@ export async function falar({ chave, texto, voz }) {
 }
 
 // ---------- Uma requisição do app, igual no PC e no Supabase ----------
-export async function atender(corpo, { chave, modeloAoVivo, usarBusca, chaveDireta = false }) {
+export async function atender(corpo, { chave, modeloAoVivo, usarBusca, chaveDireta = false, azure = null }) {
   switch (corpo?.acao) {
     case "conversar": return conversar({ chave, contents: corpo.contents, memoria: corpo.memoria });
-    case "falar": return falar({ chave, texto: corpo.texto, voz: corpo.voz });
+    case "falar": return falar({ chave, texto: corpo.texto, voz: corpo.voz, azure });
+    case "vozes": return { vozes: azure?.chave && azure?.regiao ? VOZES_MICROSOFT : [] };
     case "sessao": return montarSessao({ chave, modelo: corpo.modelo, voz: corpo.voz, memoria: corpo.memoria, usarBusca, chaveDireta, modeloPadrao: modeloAoVivo });
     default: throw erroHttp(400, "Ação desconhecida");
   }

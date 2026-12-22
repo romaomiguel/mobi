@@ -10,7 +10,7 @@ const DIAS_DE_REGISTRO = 14;
 export const PADRAO = {
   versao: 2,
   nome: "",
-  voz: "Achird",
+  voz: "ms:pt-BR-ThalitaMultilingualNeural", // sem Azure no servidor, cai na voz do Gemini
   modo: "economico",          // "economico" | "aovivo"
   vozCelular: false,
   chamarPorVoz: true,
@@ -38,6 +38,7 @@ export function migrar(salvo) {
   const d = { ...structuredClone(PADRAO), ...salvo };
   d.cuidador = { ...PADRAO.cuidador, ...(salvo.cuidador || {}) };
   if (!("configurado" in salvo) && (salvo.nome || salvo.contatos?.length)) d.configurado = true;
+  if (typeof d.voz === "string" && d.voz.startsWith("edge:")) d.voz = "ms:" + d.voz.slice(5); // teste antigo pelo PC
   // versões antigas podiam criar dois lembretes com o mesmo id
   const vistos = new Set();
   d.lembretes = (d.lembretes || []).map((l) => {

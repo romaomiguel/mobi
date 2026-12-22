@@ -6,7 +6,7 @@ Companheiro de voz para idosos. A pessoa diz "Mobi" (ou toca nele) e conversa fa
 **App publicado:** https://romaomiguel.github.io/mobi/
 
 ## Dois jeitos de conversar (escolha no painel)
-- **Econômico (padrão):** o celular grava a fala e percebe sozinho quando a pessoa termina, a IA ouve o áudio e responde em texto (Gemini Flash-Lite) e a resposta vira voz (Gemini TTS). Se a voz da IA ficar sem cota, o Mobi usa a voz do próprio celular.
+- **Econômico (padrão):** o celular grava a fala e percebe sozinho quando a pessoa termina, a IA ouve o áudio e responde em texto (Gemini Flash-Lite) e a resposta vira voz. A voz padrão é a Thalita, da Microsoft (Azure), que soa mais natural e tem cota grátis bem maior. Sem Azure configurado, usa a voz do Gemini, que no plano grátis aguenta só umas 20 respostas por dia. Se a voz falhar, o Mobi usa a voz do próprio celular.
 - **Ao vivo:** Gemini Live, voz para voz. Mais natural e rápido, mas gasta bem mais cota.
 
 ## Dois jeitos de usar
@@ -72,6 +72,15 @@ Para testar a conversa no PC: `cp env.example .env`, cole a chave no `GEMINI_API
 | `USAR_BUSCA` | opcional: `false` desliga a busca do Google no modo ao vivo |
 | `LIMITE_DIARIO` | opcional: máximo de pedidos por dia em cada instância da função (padrão 3000) |
 | `DEBUG` | opcional: `true` devolve detalhes dos erros. Só para testar. |
+| `AZURE_FALA_CHAVE` | opcional, recomendado: chave do Azure Speech para as vozes da Microsoft (Thalita, Francisca, Antonio) |
+| `AZURE_FALA_REGIAO` | região do recurso do Azure, ex.: `brazilsouth` |
+| `AZURE_FALA_VELOCIDADE` | opcional: ritmo da fala, ex.: `-5%` |
+
+### Vozes da Microsoft (recomendado)
+1. Entre em https://portal.azure.com (conta gratuita) e crie um recurso **Speech** (em "Serviços de IA"), região **Brazil South**, plano **Free F0**.
+2. No recurso, abra "Chaves e Ponto de Extremidade" e copie a **Chave 1**.
+3. Crie os segredos da função: `AZURE_FALA_CHAVE` (a chave) e `AZURE_FALA_REGIAO` (`brazilsouth`).
+O plano Free F0 dá 500 mil caracteres por mês, cerca de 100 respostas por dia. Para testar no PC, coloque os mesmos valores no `.env`.
 
 ### Avisos com o app fechado (opcional)
 Sem isto, os lembretes só tocam com o app aberto. Com isto, chega uma notificação na hora (também 30 e 60 minutos depois, se não houver confirmação). Tocar nela abre o Mobi, que fala o lembrete. Só os horários vão para o servidor, nunca o texto do lembrete.

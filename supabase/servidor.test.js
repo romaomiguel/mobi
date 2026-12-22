@@ -54,3 +54,40 @@ describe("avisos com o app fechado", () => {
     expect(devidosAgora(l, as("09:30"))).toEqual([]);
   });
 });
+
+import { vozMicrosoft, limparParaMicrosoft, falarAzure, atender } from "./functions/mobi-sessao/config.js";
+import { vi, afterEach } from "vitest";
+
+describe("vozes da Microsoft", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("aceita só vozes da lista, inclusive o prefixo antigo edge:", () => {
+    expect(vozMicrosoft("ms:pt-BR-FranciscaNeural")).toBe("pt-BR-FranciscaNeural");
+    expect(vozMicrosoft("edge:pt-BR-ThalitaMultilingualNeural")).toBe("pt-BR-ThalitaMultilingualNeural");
+    expect(vozMicrosoft("ms:en-US-Qualquer")).toBeNull();
+    expect(vozMicrosoft("Achird")).toBeNull();
+  });
+
+  it("limpa o texto: sem '!', emoji, reticências nem marcação", () => {
+    expect(limparParaMicrosoft("Boa noite! 😊")).toBe("Boa noite.");
+    const t = limparParaMicrosoft("Hum... <break time='9s'/> pronto & fim!!");
+    expect(t).not.toMatch(/[<>&!]/); // nada que o Azure leia como comando de voz
+    expect(t.startsWith("Hum,")).toBe(true);
+  });
+
+  it("monta o pedido ao Azure e devolve mp3 em base64", async () => {
+    const fetch = vi.fn(async () => new Response(new Uint8Array([1, 2, 3]), { status: 200 }));
+    vi.stubGlobal("fetch", fetch);
+    const r = await falarAzure({ chave: "k", regiao: "brazilsouth", texto: "Oi!", voz: "pt-BR-FranciscaNeural", velocidade: "-5%" });
+    const [url, op] = fetch.mock.calls[0];
+    expect(url).toBe("https://brazilsouth.tts.speech.microsoft.com/cognitiveservices/v1");
+    expect(op.headers["Ocp-Apim-Subscription-Key"]).toBe("k");
+    expect(op.body).toContain('<voice name="pt-BR-FranciscaNeural"><prosody rate="-5%">Oi.</prosody>');
+    expect(r).toMatchObject({ audio: "AQID", mime: "audio/mpeg" });
+  });
+
+  it("só oferece as vozes da Microsoft quando o Azure está configurado", async () => {
+    expect((await atender({ acao: "vozes" }, { azure: null })).vozes).toEqual([]);
+    expect((await atender({ acao: "vozes" }, { azure: { chave: "k", regiao: "r" } })).vozes.length).toBe(3);
+  });
+});

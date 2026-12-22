@@ -1,4 +1,4 @@
-// Vozes que o servidor oferece além das do Gemini (no teste pelo PC: vozes da Microsoft/Edge).
+// Vozes que o servidor oferece além das do Gemini: as da Microsoft (Azure na função; Azure ou Edge no PC).
 // A função do Supabase não conhece a ação "vozes": aí a lista extra fica vazia.
 import { signal } from "@preact/signals";
 import { api } from "./api.js";
@@ -14,7 +14,7 @@ export const VOZES_GEMINI = {
   Kore: "Kore: voz feminina",
 };
 
-export const vozesExtras = signal([]); // [{ id: "edge:...", nome: "..." }]
+export const vozesExtras = signal([]); // [{ id: "ms:...", nome: "..." }]
 let carregou = false;
 
 export async function carregarVozes() {

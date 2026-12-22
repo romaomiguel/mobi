@@ -19,7 +19,7 @@ import { atenderPush, disparar } from "./push.js";
 
 // ---------- Limite de uso (por instância da função; é uma barreira, não um cofre) ----------
 // Os pedidos por minuto, por IP, de cada ação:
-const POR_MINUTO: Record<string, number> = { conversar: 24, falar: 40, sessao: 6, push: 12 };
+const POR_MINUTO: Record<string, number> = { conversar: 24, falar: 40, sessao: 6, vozes: 12, push: 12 };
 const contagem = new Map<string, { inicio: number; n: number }>();
 let dia = "", pedidosHoje = 0;
 
@@ -93,6 +93,11 @@ Deno.serve(async (req: Request) => {
       chave: Deno.env.get("GEMINI_API_KEY"),
       modeloAoVivo: Deno.env.get("GEMINI_MODEL"),
       usarBusca: Deno.env.get("USAR_BUSCA") !== "false",
+      azure: {
+        chave: Deno.env.get("AZURE_FALA_CHAVE"),
+        regiao: Deno.env.get("AZURE_FALA_REGIAO"),
+        velocidade: Deno.env.get("AZURE_FALA_VELOCIDADE"),
+      },
     }) as Record<string, unknown>;
     if (!debug && "falhas" in resposta) delete resposta.falhas;
     return json(resposta);

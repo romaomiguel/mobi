@@ -361,7 +361,7 @@ function AbaConversa() {
         <label class="campo">Voz
           <select value={dados.voz} onChange={(e) => set("voz")(e.currentTarget.value)}>
             {vozesExtras.value.length > 0 && (
-              <optgroup label="Microsoft (só no teste pelo PC)">
+              <optgroup label="Microsoft">
                 {vozesExtras.value.map((v) => <option key={v.id} value={v.id}>{v.nome}</option>)}
               </optgroup>
             )}
