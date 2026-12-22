@@ -105,8 +105,8 @@ function dispararLembrete(l, tentativa) {
   tocarSinal();
   notificar(l.remedio ? "Hora do remédio" : "Lembrete do Mobi", l.texto);
   const nota = `(Chegou a hora do lembrete "${l.texto}"${l.remedio ? ", que é um remédio" : ""}, marcado para ${horaFalada(l.hora)}.`
-    + (tentativa > 0 ? " Você já lembrou antes e ela ainda não confirmou." : "")
-    + " Lembre com carinho em uma frase e pergunte se ela já fez.)";
+    + (tentativa > 0 ? " Você já lembrou antes e ela ainda não confirmou: diga que ainda falta e peça para fazer agora." : "")
+    + " Seja direto: diga numa frase curta o que é para fazer agora e pergunte se já fez. Nada de rodeio.)";
   mostrarAcao({ tipo: "lembrete", id: l.id, texto: l.texto, hora: l.hora, remedio: l.remedio, tentativa });
   comecar({ abertura: nota, origem: "lembrete" });
 }
